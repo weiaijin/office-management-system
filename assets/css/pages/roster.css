@@ -1,0 +1,158 @@
+
+        .roster-layout, .roster-main { display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0; overflow: hidden;} .roster-main { flex: 1;}
+        .roster-main > .panel:first-child { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column;} .roster-main > .panel:first-child > .panel-toolbar { flex-shrink: 0;}
+        .roster-main > .panel:first-child > .table-card { flex: 1; overflow: auto; min-height: 200px;} .roster-main > .panel:last-child { flex: 0 0 auto; margin: 0; border-radius: 0; border-top: 1px solid var(--ds-line); max-height: 30vh; display: flex; flex-direction: row; align-items: center; gap: 16px; padding: 6px 16px; overflow: visible; position: relative; z-index: 6;}
+        .roster-main > .panel:last-child > .panel-toolbar { flex: 0 0 auto; min-height: 0; padding: 0; margin: 0; border: 0; background: transparent; display: flex; align-items: center; gap: 14px; line-height: 20px;}
+        .roster-main > .panel:last-child > .panel-toolbar .panel-title { font-size: 14px; margin: 0; white-space: nowrap; line-height: 20px;}
+        .roster-main > .panel:last-child > .panel-toolbar .stat-cards-inline { margin: 0; gap: 0; flex-wrap: nowrap; line-height: 20px;}
+        /* 底部统计条：去掉四个独立边框小卡片，改成同一行的「标签 数值」，用细竖线分隔，与右侧班级分布同底色同一行；
+           统一 line-height:20px，标题/标签/数值/右侧分布文字共用一条基线 */
+        .roster-main > .panel:last-child .stat-card { padding: 0 14px; display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 0; line-height: 20px; height: 20px;
+            background: transparent; border: 0; border-radius: 0; box-shadow: none; position: static; white-space: nowrap;}
+        .roster-main > .panel:last-child .stat-card:first-child { padding-left: 0;}
+        .roster-main > .panel:last-child .stat-card + .stat-card { border-left: 1px solid var(--ds-line-2);}
+        .roster-main > .panel:last-child .stat-card .stat-label { margin: 0; font-size: 12px; white-space: nowrap; line-height: 20px;}
+        .roster-main > .panel:last-child .stat-card .stat-value { font-size: 15px; line-height: 20px; color: var(--ds-text); font-weight: 700;}
+        .roster-main > .panel:last-child .stat-card:first-child .stat-value { color: var(--ds-accent);}
+        /* 数值统一一个颜色，只有「总人数」用强调色，避免四个数字四种色 */
+        .roster-main > .panel:last-child .stat-card .stat-value.text-success,
+        .roster-main > .panel:last-child .stat-card .stat-value.text-info,
+        .roster-main > .panel:last-child .stat-card .stat-value.text-primary { color: var(--ds-text) !important;}
+        .roster-main > .panel:last-child .stat-card:first-child .stat-value.text-primary { color: var(--ds-accent) !important;}
+        .roster-main > .panel:last-child > #statBox { flex: 1 1 auto; min-width: 0; padding: 0; overflow: visible; display: flex; align-items: center; line-height: 20px;}
+        .roster-main > .panel:last-child > #statBox .mt-2 { margin: 0 !important; white-space: nowrap; overflow: visible; text-overflow: ellipsis; font-size: 12.5px; line-height: 20px;}
+        .roster-main > .panel:last-child > #statBox .dist-wrap { position: relative; overflow: visible; }
+        /* 明细改成向上浮出的弹层（同学杂费管理），不再把底部统计条撑高 */
+        .roster-main > .panel:last-child > #statBox .dist-body {
+            display: none; position: absolute; left: 0; right: auto; bottom: calc(100% + 10px); z-index: 40;
+            width: 560px; max-width: 92vw; max-height: 42vh; overflow: auto;
+            padding: 10px 14px; white-space: normal;
+            background: var(--ds-bg-elev-2); border: 1px solid var(--ds-line-2); border-radius: var(--ds-r-2);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+            grid-template-columns: 1fr 1fr; column-gap: 26px; row-gap: 2px;
+            font-size: var(--ds-fs-xs); color: var(--ds-text-2); line-height: 1.9;
+        }
+        .roster-main > .panel:last-child > #statBox .dist-body.show { display: grid; }
+        .roster-main > .panel:last-child > #statBox .dist-group { display: grid; grid-template-columns: 1fr; align-content: start; row-gap: 2px; }
+        .roster-main > .panel:last-child > #statBox .dist-group-title { color: var(--ds-text); font-size: var(--ds-fs-xs); margin-bottom: 2px; }
+        .roster-main > .panel:last-child > #statBox .dist-item { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
+        .roster-main > .panel:last-child > #statBox .dist-item b { color: var(--ds-text); font-weight: 700; }
+        .roster-main > .panel:last-child > #statBox .dist-sub { color: var(--ds-text-3); }
+        .roster-type-tabs { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap;}
+        .roster-main > .panel:first-child > .panel-toolbar { flex-wrap: nowrap; gap: 8px;}
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box { flex: 1 1 200px; min-width: 0; flex-wrap: nowrap; overflow: visible;}
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box > div,
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box > div > div { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto;}
+        /* 筛选下拉按内容自适应宽度（原写死 96px 会把「全部班级/全部职务/全部状态」裁掉），
+           仍用 flex:0 0 auto 保证不被压缩，上限 200px 防止超长选项撑破工具栏 */
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box .form-select { flex: 0 0 auto !important; width: auto !important; min-width: 112px !important; max-width: 200px !important;}
+        .roster-main > .panel:first-child > .panel-toolbar > .btn-group-action { flex-wrap: nowrap; flex-shrink: 0; align-items: center;}
+        .roster-main > .panel:first-child > .panel-toolbar > .btn-group-action .btn { white-space: nowrap; padding: 4px 10px;}
+        .roster-main > .panel:first-child > .panel-toolbar > .btn-group-action .btn i { margin-right: 3px;}
+        .roster-main > .panel:first-child > .panel-toolbar > .btn-group-action .form-select { flex: 0 0 auto;}
+        @media (max-width: 1500px) {
+            .roster-main > .panel:first-child > .panel-toolbar > .btn-group-action #btn-add-basket .btn-lbl,
+            .roster-main > .panel:first-child > .panel-toolbar > .btn-group-action #btn-show-basket .btn-lbl { display: none;}
+            .roster-main > .panel:first-child > .panel-toolbar > .search-box .form-select { width: auto !important; min-width: 110px !important; max-width: 168px !important;}
+        }
+        .roster-type-tabs { flex-shrink: 0;}
+        /* 工具栏排布：筛选控件挨着放，中间的空白留给右侧操作按钮，不再把输入框拉成一条长条 */
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box { flex: 0 0 auto;}
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box > div,
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box > div > div { flex: 0 0 auto;}
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box input[type="text"] {
+            flex: 0 0 auto !important; width: 200px !important; min-width: 200px !important; max-width: 200px !important;}
+        .roster-main > .panel:first-child > .panel-toolbar > .btn-group-action { margin-left: auto;}
+        /* 班级下拉选项带年级名（如「学前班1班」），宽度需要跟着撑开，不能再锁 84px */
+        .roster-main > .panel:first-child > .panel-toolbar > .search-box #filter-class {
+            width: auto !important; min-width: 104px !important; max-width: 190px !important;}
+        .preview-dropdown { position: relative; display: inline-block;} .preview-dropdown > .btn-preview { padding: 6px 14px; background: var(--ds-bg-elev-1); border: 1px solid var(--ds-line-2); color: var(--ds-text-2);}
+        .preview-dropdown > .btn-preview:hover, .preview-dropdown > .btn-preview.active { border-color: var(--ds-accent); color: var(--ds-accent);} .preview-dropdown > .btn-preview.active { background: var(--ds-bg-elev-3); font-weight: 600;}
+        .preview-dropdown .dropdown-panel { position: absolute; top: calc(100% + 6px); left: 0; min-width: 260px; max-height: 420px; overflow-y: auto; background: var(--ds-bg-elev-1); border: 1px solid var(--ds-line-2); border-radius: var(--ds-r-2); box-shadow: var(--ds-sh-2); padding: 12px 14px; z-index: 1050; display: none;} .preview-dropdown .dropdown-panel.show { display: block;}
+        .preview-dropdown .dropdown-panel h6 { font-size: var(--ds-fs-xs); font-weight: 600; color: var(--ds-text); margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--ds-line);} .dropdown-tree { list-style: none; padding: 0; margin: 0;}
+        .dropdown-tree li { padding: 5px 8px; border-radius: var(--ds-r-1); cursor: pointer; font-size: var(--ds-fs-xs); color: var(--ds-text-2); margin-bottom: 2px; display: flex; justify-content: space-between; align-items: center; gap: 8px;} .dropdown-tree li:hover { background: var(--ds-bg-elev-2); color: var(--ds-accent);}
+        .dropdown-tree li.active { background: var(--ds-bg-elev-3); color: var(--ds-accent); font-weight: 600;} .dropdown-tree li.grade-level { padding-left: 4px; color: var(--ds-text); margin-top: 4px; border-top: 1px dashed var(--ds-line);}
+        .dropdown-tree li.grade-level:first-child { border-top: none; margin-top: 0;} .dropdown-tree li.class-level { padding-left: 22px;}
+        .dropdown-tree .count { color: var(--ds-text-3); font-size: var(--ds-fs-xs); flex-shrink: 0;} .gc-count { display: inline-flex; gap: 5px; color: var(--ds-text-2); font-size: 11.5px; white-space: nowrap;}
+        .gc-count .gc-i { display: inline-flex; gap: 1px;} .gc-count b { display: inline-block; min-width: 20px; text-align: right; color: var(--ds-text); font-weight: 700; font-variant-numeric: tabular-nums;}
+        .dropdown-tree li > span:first-child { white-space: nowrap;} .basket-count { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; background: var(--ds-warn); color: #fff; border-radius: 10px; font-size: 12px; line-height: 16px; font-weight: 600; vertical-align: middle;}
+        .basket-count.empty { background: var(--ds-text-3);} .roster-basket-panel { position: fixed; right: 16px; bottom: 16px; width: 480px; max-width: calc(100vw - 32px); max-height: 70vh; background: var(--ds-bg-elev-1); border: 1px solid var(--ds-line-2); border-radius: 10px; box-shadow: var(--ds-sh-3); z-index: 1500; display: flex; flex-direction: column; overflow: hidden; transform: translateY(20px); opacity: 0; pointer-events: none; transition: transform .2s, opacity .2s;}
+        .roster-basket-panel.show { transform: translateY(0); opacity: 1; pointer-events: auto;} .basket-header, .basket-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0; padding: 10px 14px;}
+        .basket-header { background: var(--ds-bg-elev-2); border-bottom: 1px solid var(--ds-line);} .basket-footer { background: var(--ds-bg-elev-2); border-top: 1px solid var(--ds-line);}
+        .basket-header .title { font-size: var(--ds-fs-sm); font-weight: 600; color: var(--ds-text);}        .basket-body { flex: 1; overflow: auto; min-height: 120px; padding: 6px 0;}
+        .basket-empty { text-align: center; color: var(--ds-text-3); font-size: var(--ds-fs-xs); padding: 40px 0;} .basket-item { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px dashed var(--ds-line); font-size: var(--ds-fs-xs); color: var(--ds-text);}
+        .basket-item:hover { background: var(--ds-bg-elev-2);} .basket-item .idx { color: var(--ds-text-3); width: 28px; flex-shrink: 0; text-align: right;}
+        .basket-item .name { color: var(--ds-accent); font-weight: 600; min-width: 60px;} .basket-item .meta { color: var(--ds-text-2); flex: 1; font-size: var(--ds-fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+        .basket-item .type-tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: var(--ds-bg-elev-3); color: var(--ds-accent); flex-shrink: 0;} .basket-item .type-tag.teacher { color: var(--ds-ok);}
+        .basket-stat { font-size: var(--ds-fs-xs); color: var(--ds-text-2);}
+        .stat-cards-inline { display: flex; gap: 10px; align-items: center; margin-left: auto; flex-wrap: wrap; margin-bottom: 0;} .stat-cards-inline .stat-card { padding: 6px 12px; min-height: 0; height: auto; display: flex; align-items: center; gap: 8px; border-left-width: 1px;}
+        .stat-cards-inline .stat-label { color: var(--ds-text-3); font-size: var(--ds-fs-xs); margin: 0;} .stat-cards-inline .stat-value { font-size: 18px; font-weight: 700;}
+        .class-info-bar { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 10px 16px; background: var(--ds-bg-elev-2); border-bottom: 1px solid var(--ds-line); font-size: var(--ds-fs-sm);} .name-link { color: var(--ds-accent); text-decoration: none; font-weight: 600;}
+        .name-link:hover { text-decoration: underline;} .roster-status-tag { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap;}
+        .tag-dropout { background: color-mix(in srgb, var(--ds-danger) 16%, transparent); color: var(--ds-danger); border: 1px solid var(--ds-danger);} .tag-resign { background: color-mix(in srgb, var(--ds-info) 16%, transparent); color: var(--ds-info); border: 1px solid var(--ds-info);}
+        .tag-dorm { background: color-mix(in srgb, var(--ds-warn) 16%, transparent); color: var(--ds-warn); border: 1px solid var(--ds-warn);}
+        .tag-reading { background: color-mix(in srgb, var(--ds-ok) 16%, transparent); color: var(--ds-ok); border: 1px solid var(--ds-ok);}
+        .tag-suspend { background: color-mix(in srgb, var(--ds-warn) 16%, transparent); color: var(--ds-warn); border: 1px solid var(--ds-warn);}
+        .tag-transfer { background: color-mix(in srgb, var(--ds-info) 16%, transparent); color: var(--ds-info); border: 1px solid var(--ds-info);}
+        .tag-expel { background: color-mix(in srgb, var(--ds-danger) 24%, transparent); color: var(--ds-danger); border: 1px solid var(--ds-danger); font-weight: 700;}
+        /* 学生编辑弹窗：紧凑两列布局 */
+        #studentModal .modal-dialog{max-width:920px}
+        #studentModal .modal-body{padding:16px 20px 10px;max-height:78vh;overflow:auto}
+        #studentModal .modal-body{padding:16px 20px 8px}
+        .rs-form{display:block}
+        .rs-sec{font-size:12px;font-weight:700;color:var(--ds-text-3);letter-spacing:.4px;margin:14px 0 6px;padding-left:8px;border-left:3px solid var(--ds-primary);line-height:1.3}
+        .rs-form .rs-sec:first-of-type{margin-top:0}
+        .rs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+        .rs-grid-3{grid-template-columns:repeat(3,1fr)}
+        .rs-grid .span2{grid-column:span 2}
+        .rs-grid .full{grid-column:1/-1}
+        .rs-mt{margin-top:10px}
+        .rs-form .form-label{font-size:12.5px;margin-bottom:4px;color:var(--ds-text-2)}
+        .rs-form .form-control,.rs-form .form-select{height:34px;padding:4px 10px;font-size:13px}
+        .rs-inline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+        .rs-inline-col{display:flex;flex-direction:column;gap:4px}
+        .rs-hint{font-size:12px;color:var(--ds-text-3)}
+        .rs-state{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:8px 12px;border:1px solid var(--ds-line);border-radius:8px;background:var(--ds-bg-sunken)}
+        .rs-chk{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ds-text-1);cursor:pointer;margin:0}
+        .rs-date{width:190px}
+        .rs-vline{width:1px;height:18px;background:var(--ds-line);display:inline-block}
+        .rs-state .sj-dp-wrap{width:190px}
+        .rs-state .sj-dp-input{width:100%;height:30px;font-size:12.5px;padding:2px 6px}
+        #teacherModal .modal-dialog{max-width:920px}
+        #teacherModal .modal-body{padding:16px 20px 10px;max-height:78vh;overflow:auto}
+        .rs-split{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;align-items:start}
+        .rs-side{display:flex;flex-direction:column;gap:8px;align-items:center;padding-right:18px;border-right:1px solid var(--ds-line);min-height:100%}
+        .rs-side .form-photo-preview{width:110px;height:144px}
+        .rs-side-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+        .rs-side-state{width:100%;margin-top:6px;padding:8px;border:1px solid var(--ds-line);border-radius:8px;background:var(--ds-bg-sunken);display:flex;flex-direction:column;gap:6px;align-items:stretch}
+        .rs-side-state .rs-date{width:100%}
+        .rs-main .rs-sec:first-child{margin-top:0}
+        .rs-main .rs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+        #teacherModal .modal-body{padding:16px 20px 8px}
+        .rs-form textarea.form-control{height:auto;min-height:56px;resize:vertical}
+        #import-review-overlay { position: fixed; inset: 0; z-index: 99990; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(4,6,10,.62); backdrop-filter: blur(2px); overflow: auto; }
+        [data-theme="light"] #import-review-overlay { background: rgba(15,23,42,.45); }
+        .ir-box { background: var(--ds-bg-elev-1); border-radius: 10px; width: 920px; max-width: 96vw; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;}
+        .ir-head, .ir-foot { padding: 14px 24px; border-bottom: 1px solid var(--ds-line); flex-shrink: 0;} .ir-foot { border-top: 1px solid var(--ds-line); border-bottom: 0; display: flex; justify-content: flex-end; gap: 10px;}
+        .ir-title { font-size: 18px; font-weight: 700; color: var(--ds-text);} .ir-summary { font-size: 13px; color: var(--ds-text-2); margin-top: 6px; line-height: 1.7;}
+        .ir-body { padding: 16px 24px; overflow: auto; flex: 1 1 auto; min-height: 0;} .ir-person { border: 1px solid var(--ds-line); border-radius: 8px; margin-bottom: 12px; overflow: hidden;}
+        .ir-person-head { background: var(--ds-bg-elev-2); padding: 9px 14px; font-weight: 600; font-size: 14px; color: var(--ds-text); border-bottom: 1px solid var(--ds-line);} .ir-person-head .ir-line { color: var(--ds-text-3); font-weight: 400; margin-right: 8px;}
+        .ir-warn { color: var(--ds-warn); font-weight: 400; font-size: 12px; margin-left: 8px;} table.ir-table { width: 100%; border-collapse: collapse; font-size: 13px;}
+        table.ir-table th, table.ir-table td { padding: 7px 14px; border-bottom: 1px solid var(--ds-line); text-align: left; word-break: break-all; vertical-align: top;} table.ir-table tr:last-child th, table.ir-table tr:last-child td { border-bottom: none;}
+        table.ir-table th { color: var(--ds-text-2); font-weight: 400; width: 100px; white-space: nowrap;} table.ir-table td.ir-old { color: var(--ds-text-2); width: 40%;}
+        table.ir-table td.ir-new { color: var(--ds-danger); font-weight: 600;} .dropout-date-row, .resign-date-row { flex: 0 0 auto;}
+        .dropout-date-row .sj-dp-wrap, .resign-date-row .sj-dp-wrap { width: 170px; flex: 0 0 auto;} .roster-readonly { background: var(--ds-bg-sunken); cursor: not-allowed;}
+        .form-photo-preview { width: 80px; height: 100px; border: 1px solid var(--ds-line-2); border-radius: var(--ds-r-1); overflow: hidden; background: var(--ds-bg-sunken); display: flex; align-items: center; justify-content: center;} .form-photo-preview img { width: 100%; height: 100%; object-fit: cover;} .photo-preview-empty { color: var(--ds-text-3); font-size: var(--ds-fs-xs);}
+        /* 名册窄列最小宽度 + 不折行；列宽不足时整张表在 .table-card 内横向滚动 */
+        #rosterTable th[data-col="name"], #rosterTable td[data-col="name"] { min-width: var(--ds-col-w-90); white-space: nowrap; }
+        #rosterTable th[data-col="gender"], #rosterTable td[data-col="gender"] { min-width: var(--ds-col-w-36); white-space: nowrap; }
+        #rosterTable th[data-col="nativePlace"], #rosterTable td[data-col="nativePlace"] { min-width: var(--ds-col-w-66); white-space: nowrap; }
+        #rosterTable th[data-col="ethnicity"], #rosterTable td[data-col="ethnicity"] { min-width: var(--ds-col-w-38); white-space: nowrap; }
+        #rosterTable th[data-col="education"], #rosterTable td[data-col="education"] { min-width: var(--ds-col-w-38); white-space: nowrap; }
+        #rosterTable th[data-col="position"], #rosterTable td[data-col="position"] { min-width: var(--ds-col-w-52); white-space: nowrap; }
+        #rosterTable th[data-col="department"], #rosterTable td[data-col="department"] { min-width: var(--ds-col-w-52); white-space: nowrap; }
+        #rosterTable th[data-col="grade"], #rosterTable td[data-col="grade"] { min-width: var(--ds-col-w-38); white-space: nowrap; }
+        #rosterTable th[data-col="class"], #rosterTable td[data-col="class"] { min-width: var(--ds-col-w-38); white-space: nowrap; }
+        #rosterTable th[data-col="remark"], #rosterTable td[data-col="remark"] { min-width: var(--ds-col-w-78); white-space: nowrap; }
+        #rosterTable th[data-col="dropoutNote"], #rosterTable td[data-col="dropoutNote"] { min-width: var(--ds-col-w-78); white-space: nowrap; }
+    

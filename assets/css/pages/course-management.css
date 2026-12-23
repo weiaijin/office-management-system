@@ -1,0 +1,49 @@
+
+      /* 课程/学科页私有：仅令牌 */
+      .cm-filter{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+      .cm-filter .form-select{min-width:140px;flex:1 1 auto;max-width:240px}
+      /* 汇总条固定在表格上方（放在滚动容器外），不再随表格滚动消失 */
+      .cm-stat-bar{flex:0 0 auto;padding:10px 16px;border-bottom:1px solid var(--ds-line);font-size:var(--ds-fs-sm);color:var(--ds-text-3);background:var(--ds-bg-elev-1)}
+      .cm-cat-btn{display:flex;flex-direction:column;gap:2px;padding:8px 14px;border:1px solid var(--ds-line-2);background:var(--ds-bg-elev-1);color:var(--ds-text-2);font-weight:600;border-radius:var(--ds-r-2)}
+      .cm-cat-btn small{font-weight:400;color:var(--ds-text-3)}
+      .cm-cat-btn.active{border-color:var(--ds-accent);background:color-mix(in srgb,var(--ds-accent) 12%,transparent);color:var(--ds-accent)}
+      .cm-opt-list{flex:1;max-height:200px;overflow-y:auto;border:1px solid var(--ds-line);border-radius:var(--ds-r-2);padding:10px;background:var(--ds-bg-elev-1)}
+      .cm-list-box{max-height:210px;overflow-y:auto;border:1px solid var(--ds-line);border-radius:var(--ds-r-2)}
+      /* 课程表：固定列宽，避免学期/工号这类固定长度列被撑宽、内容列被挤窄 */
+      /* 表格滚动时表头吸附在卡片顶部：.table-responsive 默认 overflow-x:auto 会成为独立滚动容器，
+         导致 thead 的 sticky 失效（表头跟着滚走），这里放开它，让吸附发生在 .table-card 上 */
+      .cm-table-wrap{overflow:visible !important}
+      /* 汇总条已在卡片外，表头吸顶时不再需要给它让位 */
+      #courseTable thead th{top:0}
+      #courseTable{table-layout:fixed}
+      #courseTable th:nth-child(1){width:34px}
+      #courseTable th:nth-child(2){width:46px}
+      #courseTable th:nth-child(3){width:136px}
+      #courseTable th:nth-child(4){width:96px}
+      #courseTable th:nth-child(5){width:104px}
+      #courseTable th:nth-child(6){width:78px}
+      #courseTable .form-check-label{white-space:nowrap}
+      #courseTable th:nth-child(8){width:92px}
+      /* 代课内容：小标签流式排列，一条一行不折行，太多时省略号，鼠标悬停看全文 */
+      .cm-items{display:flex;flex-wrap:wrap;gap:4px 6px;white-space:normal}
+      .cm-item{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 2px 1px 7px;border:1px solid var(--ds-line-2);border-radius:var(--ds-r-1);background:var(--ds-bg-elev-2);white-space:normal}
+      .cm-item span{min-width:0;max-width:230px;font-size:var(--ds-fs-xs);line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .cm-item .text-muted{color:var(--ds-text-3)}
+      .cm-item .btn{flex:0 0 auto;width:16px;height:16px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+        font-size:11px;line-height:1;border:0;background:transparent;color:var(--ds-text-3);opacity:.65;transition:opacity .15s,color .15s,background .15s}
+      .cm-item:hover .btn{opacity:1}
+      .cm-item .btn:hover{color:var(--ds-danger);background:color-mix(in srgb,var(--ds-danger) 14%,transparent);border-radius:50%}
+      .subj-off td{color:var(--ds-text-3)}
+      .cm-opt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 16px}
+      .cm-opt-label{margin:0;display:flex;align-items:baseline;gap:6px;cursor:pointer;font-size:var(--ds-fs-sm)}
+      .cm-opt-label.cm-opt-disabled{opacity:.55;pointer-events:none}
+      .cm-opt-label.in-list{opacity:.65}
+      .cm-opt-label span{font-weight:500}
+      .cm-opt-empty{padding:8px}
+      .cm-cat-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:var(--ds-fs-xs);font-weight:600}
+      .cm-cat-badge[data-cat="CN"]{color:var(--ds-danger);background:color-mix(in srgb,var(--ds-danger) 14%,transparent)}
+      .cm-cat-badge[data-cat="MM_EN"]{color:var(--ds-accent);background:color-mix(in srgb,var(--ds-accent) 14%,transparent)}
+      .cm-cat-badge[data-cat="WA"]{color:var(--ds-ok);background:color-mix(in srgb,var(--ds-ok) 14%,transparent)}
+      .num-accent{color:var(--ds-accent);font-weight:700}
+
+    

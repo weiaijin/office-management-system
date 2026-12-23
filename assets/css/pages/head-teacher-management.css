@@ -1,0 +1,13 @@
+
+        .ht-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+        .grade-group { border: 1px solid var(--ds-line); border-radius: var(--ds-r-3); overflow: hidden; background: var(--ds-bg-elev-1); }
+        .grade-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; background: var(--ds-bg-elev-2); color: var(--ds-text); font-weight: 600; font-size: var(--ds-fs-sm); }
+        .grade-head .grade-stats { font-weight: 400; font-size: var(--ds-fs-xs); color: var(--ds-text-3); }
+        .grade-body { padding: 4px 10px 8px; }
+        .grade-body table { width: 100%; }
+        .grade-body td { padding: 5px 6px; vertical-align: middle; border-bottom: 1px solid var(--ds-line); font-size: var(--ds-fs-xs); white-space: nowrap; }
+        .grade-body tr:last-child td { border-bottom: none; }
+        .cls-name { font-weight: 600; color: var(--ds-text); }
+        .ht-select { width: 100%; }
+        .ht-stats-row { display: flex; flex-wrap: wrap; gap: 16px; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+    

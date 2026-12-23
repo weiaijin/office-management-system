@@ -1,0 +1,10 @@
+{
+  "name": "office-management-system",
+  "version": "1.0.0",
+  "description": "办公室管理系统 - 独立桌面版",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder --config electron/electron-builder.json"
+  }
+}

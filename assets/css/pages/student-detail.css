@@ -1,0 +1,54 @@
+
+        .info-table-with-photo { width: 100%; border: 1px solid var(--ds-line); border-radius: var(--ds-r-3); background: var(--ds-bg-elev-1); border-collapse: separate; overflow: hidden; }
+        .info-table-with-photo th { width: 96px; padding: 8px 10px; text-align: right; color: var(--ds-text-2); background: var(--ds-bg-elev-2); font-weight: 600; font-size: var(--ds-fs-xs); white-space: nowrap; }
+        .info-table-with-photo td { padding: 8px 10px; border-bottom: 1px solid var(--ds-line); color: var(--ds-text); }
+        .info-table-with-photo tr:last-child td { border-bottom: none; }
+        .info-table-with-photo .photo-cell { display: table-cell; width: 140px; height: auto; min-height: 0; vertical-align: middle; text-align: center; background: var(--ds-bg-elev-2); }
+        .info-table-with-photo .info-section-head { text-align: center; font-weight: 700; font-size: var(--ds-fs-sm); letter-spacing: 2px; background: var(--ds-bg-elev-3, var(--ds-bg-elev-2)); border-bottom: 1px solid var(--ds-line); }
+        .info-table-with-photo .info-photo-head { width: 150px; text-align: center; font-weight: 600; }
+        /* A4 纸面（与教职工简历表同一视觉语言） */
+        .a4-sheet { max-width: 980px; margin: 0 auto 20px; padding: 22px 28px 28px; background: var(--ds-bg-elev-1); border: 1px solid var(--ds-line); border-radius: var(--ds-r-3); }
+        .sheet-sign { margin: 18px 4px 0; text-align: right; color: var(--ds-text); font-size: var(--ds-fs-md); font-weight: 700; line-height: 1.7; }
+    .sheet-head { display: none; margin: 0 0 8px; text-align: center; }
+    .sheet-head img { width: 62%; max-width: 100%; height: auto; display: block; margin: 0 auto; }
+    .sheet-title { margin: 0 0 14px; color: var(--ds-text); font-size: var(--ds-fs-xl); font-weight: 700; text-align: center; letter-spacing: 2px; }
+        .sheet-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding: 5px 10px; background: var(--ds-bg-elev-3); border: 1px solid var(--ds-line); border-bottom: 0; }
+        .sheet-section { margin: 0; color: var(--ds-text); font-size: var(--ds-fs-md); font-weight: 700; letter-spacing: 2px; }
+        /* 顶部按钮条吸顶，与教职工详情页一致（含容器上内边距，滚动时内容不会从上方漏出） */
+        .student-detail-content > .page-header { position: sticky; top: calc(-1 * var(--ds-pad-y)); z-index: 30; margin-top: calc(-1 * var(--ds-pad-y)); padding-top: var(--ds-pad-y); padding-bottom: 8px; background: var(--ds-bg); }
+        /* 成绩表：整表居中、列宽固定、内容左右居中 */
+        table.data-table.score-table { table-layout: fixed !important; width: 100% !important; margin: 0 !important; }
+        table.data-table.score-table th,
+        table.data-table.score-table td { text-align: center !important; }
+        table.data-table.score-table th.cell-actions,
+        table.data-table.score-table td.cell-actions { text-align: center !important; }
+        .score-table col.c-num { width: 64px; }
+        .score-table col.c-sub { width: 110px; }
+        .score-table col.c-score { width: 84px; }
+        .score-table col.c-lv { width: 84px; }
+        .score-table col.c-type { width: 110px; }
+        .score-table col.c-type2 { width: 100px; }
+        .score-table col.c-time { width: 130px; }
+        table.data-table.score-table col.c-act { width: 140px; }
+        /* 成绩表：操作列贴右边界 */
+        table.data-table.score-table th.cell-actions,
+        table.data-table.score-table td.cell-actions { text-align: right !important; padding-right: 14px !important; }
+        /* 在校情况表：操作列收窄 */
+        #resumeTable { table-layout: fixed; }
+        #resumeTable th.cell-actions, #resumeTable td.cell-actions { width: 120px !important; max-width: 120px !important; text-align: center !important; }
+    #resumeTable th.col-num, #resumeTable td.col-num { text-align: center !important; }
+    #resumeTable td.rs-text { line-height: 1.6; word-break: break-word; }
+    #resumeTable .rs-empty { color: var(--ds-text-weak); }
+    #resumeTable textarea.rs-content { min-height: 34px; resize: none; overflow: hidden; }
+        .detail-photo-inline { width: 106px; min-height: 0; height: 124px; margin: 0 auto; display: flex; align-items: center; justify-content: center; background: var(--ds-bg-sunken); border: 1px solid var(--ds-line); border-radius: var(--ds-r-2); overflow: hidden; color: var(--ds-text-3); font-size: var(--ds-fs-xs); }
+        .detail-photo-inline img { width: 100%; height: 100%; object-fit: cover; }
+        .detail-photo-btns-inline { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+        .score-level-high { color: var(--ds-ok); font-weight: 600; }
+        .score-level-mid { color: var(--ds-info); }
+        .score-level-low { color: var(--ds-danger); }
+        .moral-head td { background: var(--ds-bg-elev-2); color: var(--ds-accent-text); font-weight: 600; }
+        .moral-deduct { color: var(--ds-danger); }
+        .moral-add { color: var(--ds-ok); }
+        .moral-stat { color: var(--ds-text-2); }
+        .rs-content { width: 100%; resize: vertical; font-size: var(--ds-fs-xs); }
+    

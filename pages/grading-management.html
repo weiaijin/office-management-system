@@ -1,0 +1,3062 @@
+<!DOCTYPE html>
+<!--
+ * ===================================================================
+ * grading-management.html  批改管理 v2.0（方案A · 完整闭环版）
+ *
+ * 在 v1 极简公平分配版基础上，补齐"分配→批改→复核→完成"全流程：
+ *
+ *   v1 原有功能（全部保留）：
+ *     - 一键公平安排：同科优先 → 回避本人 → 工作量最少者优先
+ *     - 表格内可直接换人，实时看到每位老师的工作量
+ *     - 复核人 = 学科组长 + 班级任课老师（排除批改教师本人）
+ *     - 学科组长按学期单独设置 · 不批改学科一键跳过
+ *     - 抽检登记（20%台账） · Excel 导出
+ *     - 三语种分组：中文类 / 缅文·英文类 / 佤文类
+ *
+ *   v2 新增功能（方案A）：
+ *     A1. 批改模式：整卷模式 / 流水作业模式（教师可按班级或按题型分工）
+ *     A2. 进度跟踪：教师填报已批份数 + 进度条可视化，管理者一眼看到进展
+ *     A3. 5态状态机：待分配 → 待批改 → 批改中 → 待复核 → 已完成
+ *     A4. 复核流程落地：复核人可通过 / 打回（打回填写理由），批改教师可见并修改
+ *     A5. 截止时间：每门考试设统一截止时间，临近预警 + 过期红色标记
+ *
+ *   数据：sj_grading_tasks（按学期）
+ *     v1 字段：{id, term, examName, gradeId, gradeName, classId, className,
+ *              subjectId, subjectName, langGroup, teacherId, teacherName,
+ *              total, done, status, createdAt, updatedAt}
+ *     v2 新增：{gradingMode, itemType, progress, deadline,
+ *              reviewResult, reviewComment, reviewedBy, reviewedAt,
+ *              startedAt, submittedAt}
+ * ===================================================================
+-->
+<html lang="zh-CN" data-theme="light" data-accent="brass" data-font="std" class="sj-shell sj-hiding">
+<head>
+    <!--sj-theme-preload--><script>(function(){try{
+var K='sj_theme_pref',raw='';
+try{raw=localStorage.getItem('__sj_theme_mirror')||''}catch(e){}
+try{if(!raw)raw=localStorage.getItem(K)||''}catch(e){}
+if(!raw){try{var m=document.cookie.match(new RegExp('(?:^|; )'+K+'=([^;]*)'));if(m)raw=decodeURIComponent(m[1])}catch(e){}}
+var p={};try{p=JSON.parse(raw||'{}')||{}}catch(e){}
+if(p.v!==3)p={};
+var t=p.theme||'ink';
+if(t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'ink':'light'}
+if(t==='paper')t='light';
+if(t==='dark')t='ink';
+if(t==='green')t='forest';
+if(t==='orange')t='amber';
+var BG={ink:'#0e1116',graphite:'#121416',navy:'#0b1017',wine:'#120e10',forest:'#0d1211',amber:'#13100c',light:'#f1f4f8'};
+if(!BG[t])t='ink';
+var A={brass:1,copper:1,teal:1,green:1,steel:1,crimson:1,sand:1,slate:1};
+var F={compact:1,std:1,comfort:1,large:1};
+var r=document.documentElement;
+r.setAttribute('data-theme',t);
+r.setAttribute('data-accent',A[p.accent]?p.accent:'brass');
+r.setAttribute('data-font',F[p.font]?p.font:'std');
+r.style.backgroundColor=BG[t];
+try{r.style.setProperty('color-scheme',t==='light'?'light':'dark')}catch(e){}
+}catch(e){}})();</script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>批改管理 - 榮玲康胶队中小学办公室管理系统</title>
+    <!-- 主题首屏同步：必须在样式之前执行，避免先白后黑 -->
+    <script src="../assets/js/theme-boot.js"></script>
+    <script src="../assets/js/shell-cache.js"></script>
+    <link href="../assets/lib/bootstrap.min.css" rel="stylesheet">
+    <link href="../assets/lib/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/theme.css?v=20261205d" rel="stylesheet">
+    <link href="../assets/css/ds.css?v=20261204m" rel="stylesheet">
+    <link href="../assets/css/legacy-shell.css" rel="stylesheet">
+    <link rel="icon" type="image/png" href="../tupian/xuexiaoLOGO.png">
+    <style>
+        .gm-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+        .gm-header h3{margin:0;white-space:nowrap}
+        .gm-stats{font-size:12.5px;color:var(--ds-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .gm-stats b{color:var(--ds-accent)}
+        .gm-stats .need{color:var(--ds-danger)}
+        .gm-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:0}
+        .gm-filters .form-select{width:auto;flex:0 0 auto;min-width:100px;font-size:13px}
+        .gm-load{flex-shrink:0;margin-bottom:8px;border:1px solid var(--ds-line);background:var(--ds-bg-elev-1);border-radius:var(--ds-r-1);padding:6px 10px;max-height:92px;overflow:auto;font-size:12px;line-height:1.9}
+        .gm-load-title{color:var(--ds-accent);font-weight:600;margin-right:6px}
+        .gm-load-group{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;margin-right:10px}
+        .gm-load-glabel{color:var(--ds-text-3);margin-right:2px}
+        .gm-load-chip{display:inline-block;padding:0 7px;border-radius:10px;background:var(--ds-bg-elev-2);border:1px solid var(--ds-line);color:var(--ds-text)}
+        .gm-load-chip b{color:var(--ds-accent)}
+        .gm-load-chip.zero{opacity:.55}
+        .gm-load-chip.over{border-color:var(--ds-danger);background:var(--ds-danger-ink);color:var(--ds-danger)}
+        .gm-load-empty{color:var(--ds-text-3)}
+        .gm-table{width:100%;border-collapse:collapse;font-size:13px;min-width:1680px}
+        .gm-table thead th{position:sticky;top:0;z-index:2;background:var(--ds-bg-elev-1);color:var(--ds-text);font-weight:600;padding:8px 6px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--ds-line);font-size:12px}
+        .gm-table tbody td{padding:6px;border-bottom:1px solid var(--ds-line);text-align:center;vertical-align:middle;white-space:nowrap}
+        .gm-table tbody tr:hover td{background:var(--ds-bg-hover)}
+        .gm-table td.col-name,.gm-table th.col-name{text-align:left;padding-left:12px}
+        .gm-table td.col-subject,.gm-table th.col-subject{text-align:left;padding-left:10px}
+        .gm-sub{font-size:11px;color:var(--ds-text-3);margin-top:2px}
+        .gm-group-tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
+        .gm-group-zh{background:var(--ds-bg-active);color:var(--ds-accent-text)}
+        .gm-group-myen{background:var(--ds-warn);color:var(--ds-warn-ink)}
+        .gm-group-wa{background:var(--ds-ok);color:var(--ds-ok-ink)}
+        .gm-badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
+        .gm-badge.unassigned{background:var(--ds-danger-ink);color:var(--ds-danger)}
+        .gm-badge.pending{background:var(--ds-bg-sunken);color:var(--ds-text-3)}
+        .gm-badge.progress{background:var(--ds-info-ink);color:var(--ds-info)}
+        .gm-badge.review{background:var(--ds-warn);color:var(--ds-warn-ink)}
+        .gm-badge.done{background:var(--ds-ok);color:var(--ds-ok-ink)}
+        .gm-self{display:inline-block;margin-left:4px;padding:0 5px;font-size:10px;border-radius:3px;background:var(--ds-danger-ink);color:var(--ds-danger)}
+        .gm-select-cell{min-width:190px}
+        .gm-select-cell .form-select{width:100%;font-size:12.5px}
+        .gm-table .col-review{text-align:left;white-space:normal;min-width:180px;line-height:1.8;padding-left:10px}
+        .gm-rev{display:inline-block;margin:1px 3px 1px 0;padding:0 5px;border-radius:3px;background:var(--ds-bg-active);color:var(--ds-accent-text);font-size:11px}
+        .gm-rev.lead{background:var(--ds-warn);color:var(--ds-warn-ink);font-weight:600}
+        .gm-review-cell{min-width:140px;text-align:left;white-space:normal;padding-left:8px;line-height:1.7}
+        .gm-review-result{font-size:11px;font-weight:600;display:inline-block;padding:1px 6px;border-radius:3px}
+        .gm-review-result.pass{background:var(--ds-ok);color:var(--ds-ok-ink)}
+        .gm-review-result.reject{background:var(--ds-danger-ink);color:var(--ds-danger)}
+        .gm-review-comment{font-size:11px;color:var(--ds-text-3);margin-top:2px}
+        .gm-review-time{font-size:10.5px;color:var(--ds-text-3);margin-top:1px}
+        .gm-mode-tag{display:inline-block;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:600}
+        .gm-mode-whole{background:var(--ds-bg-active);color:var(--ds-accent-text)}
+        .gm-mode-flow{background:var(--ds-ok);color:var(--ds-ok-ink)}
+        .gm-item-type{display:block;font-size:10.5px;color:var(--ds-text-3);margin-top:1px}
+        .gm-lead-group{margin-bottom:12px}
+        .gm-lead-gtitle{font-weight:600;color:var(--ds-accent);font-size:13px;margin-bottom:6px}
+        .gm-lead-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+        .gm-lead-subject{width:200px;flex:none;font-size:13px;color:var(--ds-text)}
+        .gm-lead-row .form-select{flex:1}
+        .gm-excl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+        .gm-excl-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--ds-line);border-radius:var(--ds-r-1)}
+        .gm-excl-item .form-check-input{margin:0;flex:none}
+        .gm-excl-item .gm-group-tag{margin-left:auto}
+        .gm-actions .btn{margin:0 2px}
+        .gm-ok{color:var(--ds-ok-ink)}
+        .gm-issue{color:var(--ds-danger);font-weight:600}
+        .gm-muted{color:var(--ds-text-3)}
+        .gm-p-info{font-size:12.5px;color:var(--ds-text-2);line-height:1.8;background:var(--ds-bg-elev-1);border:1px solid var(--ds-line);border-radius:var(--ds-r-1);padding:6px 10px;margin-bottom:10px}
+        .gm-hint{font-size:12px;color:var(--ds-text-3);line-height:1.7}
+        .gm-hint b{color:var(--ds-accent)}
+        .gm-stepper{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;margin-bottom:14px}
+        .gm-step{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--ds-bg-sunken);color:var(--ds-text-3);font-weight:500}
+        .gm-step.active{background:var(--ds-accent);color:var(--ds-text-inv)}
+        .gm-step.done{background:var(--ds-ok);color:var(--ds-text-inv)}
+        .gm-step-arrow{color:var(--ds-text-3);font-size:10px}
+        .gm-plan-dialog{max-width:min(1180px, calc(100vw - 48px))}
+        .gm-plan{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.5fr);gap:12px;height:calc(100vh - 250px);min-height:460px}
+        .gm-plan>div{min-height:0;overflow:auto}
+        .gm-zone{border:1px dashed var(--ds-line);border-radius:8px;padding:8px 10px;min-height:80px;background:var(--ds-bg-elev-1)}
+        .gm-zone-title{font-size:13px;font-weight:600;color:var(--ds-accent);margin-bottom:6px}
+        .gm-zone-hint{font-weight:400;color:var(--ds-text-3);font-size:12px;margin-left:6px}
+        .gm-zone-empty{color:var(--ds-text-3);font-size:12px}
+        .gm-chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:14px;background:var(--ds-bg-elev-2);border:1px solid var(--ds-line);font-size:12px;margin:4px 4px 0 0;user-select:none}
+        .gm-chip-tag{font-size:11px;color:var(--ds-text-3);margin-left:4px}
+        .gm-pool-group{margin-bottom:8px}
+        .gm-pool-group b{font-size:12px;color:var(--ds-text-2)}
+        .gm-built-head{display:flex;align-items:center;gap:8px}
+        .gm-built-head .btn{margin-left:auto;flex-shrink:0}
+        .gm-built-item{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--ds-text-2);padding:6px 0;border-bottom:1px dashed var(--ds-line)}
+        .gm-built-del{margin-left:auto;color:var(--ds-danger);text-decoration:none;font-size:12px}
+        .gm-subj-add{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid var(--ds-line);background:var(--ds-bg-elev-2);color:var(--ds-accent);font-size:14px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+        .gm-subj-add:hover{background:var(--ds-bg-hover)}
+        .gm-subj-tags{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+        .gm-subj-tag{display:inline-flex;align-items:center;gap:2px;padding:1px 3px 1px 8px;border-radius:12px;background:var(--ds-bg-active);color:var(--ds-accent-text);font-size:12px;font-weight:600}
+        .gm-subj-del{width:16px;height:16px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ds-text-3);font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+        .gm-subj-del:hover{background:var(--ds-bg-hover);color:var(--ds-danger)}
+        .gm-subj-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:4px;cursor:pointer;font-size:13px;color:var(--ds-text-2);text-decoration:none}
+        .gm-subj-item:hover{background:var(--ds-bg-hover)}
+        .gm-subj-item.disabled{color:var(--ds-text-3);cursor:not-allowed}
+        .gm-subj-item.disabled:hover{background:transparent}
+        .gm-subj-item span{color:var(--ds-text-3);font-size:12px}
+        .gm-tdd-btn{width:200px;height:30px;padding:2px 26px 2px 10px;font-size:12.5px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;background:var(--ds-bg-elev-2);border:1px solid var(--ds-line);border-radius:4px;color:var(--ds-text-3);cursor:pointer}
+        .gm-tdd-btn.has{color:var(--ds-accent);font-weight:600}
+        .gm-tdd-btn.open{border-color:var(--ds-accent)}
+        .gm-tdd-btn::after{content:"";position:absolute;right:10px;top:12px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--ds-text-3)}
+        .gm-teacher-menu{display:none;position:fixed;z-index:1080;background:var(--ds-bg-elev-2);border:1px solid var(--ds-line);border-radius:6px;box-shadow:var(--ds-sh-2);padding:4px}
+        .gm-teacher-menu.open{display:block}
+        .gm-teacher-head{font-size:12px;color:var(--ds-text-3);padding:4px 8px 6px;border-bottom:1px solid var(--ds-line);margin-bottom:4px}
+        .gm-teacher-list{max-height:320px;overflow-y:auto}
+        .gm-teacher-row{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px}
+        .gm-teacher-row:hover{background:var(--ds-bg-hover)}
+        .gm-teacher-name{flex:0 0 96px;font-size:13px;font-weight:600;color:var(--ds-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .gm-teacher-status{flex:1;min-width:0;font-size:12px;color:var(--ds-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .gm-teacher-status.off{color:var(--ds-text-3)}
+        .gm-teacher-switch-wrap.form-switch{padding-left:0;margin:0;display:flex;align-items:center;gap:6px;flex:none}
+        .gm-teacher-switch-wrap .form-check-input{margin:0;cursor:pointer}
+        .gm-teacher-switch-wrap .form-check-input:disabled{cursor:not-allowed}
+        .gm-teacher-switch-text{font-size:12px;margin:0;cursor:pointer;white-space:nowrap}
+        .gm-teacher-switch-text.on{color:var(--ds-ok-ink);font-weight:600}
+        .gm-teacher-switch-text.off{color:var(--ds-text-3)}
+        .gm-preview-mask{display:none;position:fixed;inset:0;z-index:1090;background:rgba(0,0,0,.45);align-items:center;justify-content:center}
+        .gm-preview-mask.open{display:flex}
+        .gm-preview-card{width:min(760px,92vw);max-height:82vh;background:var(--ds-bg-elev-2);border-radius:10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--ds-sh-3)}
+        .gm-preview-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--ds-line);font-weight:600;color:var(--ds-accent)}
+        .gm-preview-body{padding:10px 14px;overflow:auto}
+        .gm-preview-sum{font-size:12.5px;color:var(--ds-text-3);margin-bottom:6px}
+        .gm-preview-grade{margin:12px 0 6px;font-size:13px;font-weight:600;color:var(--ds-accent)}
+        .gm-preview-grade span{color:var(--ds-text-3);font-weight:400;margin-left:4px}
+        .gm-preview-body table{width:100%;border-collapse:collapse;font-size:12.5px}
+        .gm-preview-body th{text-align:left;font-weight:500;color:var(--ds-text-3);background:var(--ds-bg-elev-1);padding:4px 6px;border-bottom:1px solid var(--ds-line)}
+        .gm-preview-body td{padding:4px 6px;border-bottom:1px solid var(--ds-line);color:var(--ds-text-2)}
+        .gm-preview-issue{color:var(--ds-danger);font-size:12.5px;margin:6px 0;line-height:1.6}
+        .gm-preview-foot{padding:8px 14px;border-top:1px solid var(--ds-line);text-align:right}
+    </style>
+    <script src="../assets/js/legacy-shell-boot.js"></script>
+</head>
+<body>
+<div id="sjTitleBar"><img class="sj-tb-logo" src="../办公室.png" alt=""><span class="sj-tb-brand">办公室管理系统</span><button type="button" class="sj-tb-btn" data-act="settings">设置</button><button type="button" class="sj-tb-btn" data-act="about" style="min-width:90px">关于应用</button><span class="sj-tb-spacer"></span><button type="button" class="sj-tb-btn sj-tb-win" data-act="min">—</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="max">□</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="close">✕</button></div>
+
+
+<!-- 抽检登记 -->
+<div class="modal fade" id="gmSampleModal" tabindex="-1" aria-label="抽检登记">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title">抽检登记</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="gm-p-info" id="gm-s-info"></div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label">应抽份数（20%）</label>
+            <input type="number" class="form-control form-control-sm" id="gm-s-require" readonly>
+          </div>
+          <div class="col-6">
+            <label class="form-label">实际抽检份数</label>
+            <input type="number" class="form-control form-control-sm" id="gm-s-checked" min="0" step="1">
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label">发现问题份数</label>
+            <input type="number" class="form-control form-control-sm" id="gm-s-errors" min="0" step="1" value="0">
+          </div>
+          <div class="col-6">
+            <label class="form-label">抽检日期</label>
+            <input type="date" class="form-control form-control-sm" id="gm-s-date">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">抽检人</label>
+          <input type="text" class="form-control form-control-sm" id="gm-s-by" placeholder="默认取该学科组长">
+        </div>
+        <div class="mb-1">
+          <label class="form-label">备注（问题说明/整改情况）</label>
+          <input type="text" class="form-control form-control-sm" id="gm-s-note">
+        </div>
+        <div class="gm-hint">抽检份数低于应抽份数时，台账会标红提示。</div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="gm-s-clear">清除登记</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="gm-s-save">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 学科组长设置 -->
+<div class="modal fade" id="gmLeadModal" tabindex="-1" aria-label="设置科类组长">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title">设置科类组长</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="gm-hint mb-2">按「学科归类编排」的科类设置组长：同学科类（如语文、语言、拼音）共用一位组长。下拉只显示该科类的任课老师。表格「复核人」自动取：科类组长 + 该班级该学科的任课老师（已排除批改教师本人）。</div>
+        <div id="gmLeadBody"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="gm-leads-save">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 不批改学科 -->
+<div class="modal fade" id="gmExcludeModal" tabindex="-1" aria-label="不批改学科">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title">不批改学科</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="gm-hint mb-2">勾选的学科，在「一键公平安排」时自动跳过，不生成批改任务。已生成的任务不受影响；重新执行一键安排时会按当前勾选重建。</div>
+        <div class="gm-excl-grid" id="gmExcludeBody"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary btn-sm" id="gm-exclude-save">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 填报已批进度 + 提交复核 -->
+<div class="modal fade" id="gmSubmitModal" tabindex="-1" aria-label="开始批改">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title" id="gm-sub-title">开始批改</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="gm-p-info" id="gm-sub-info"></div>
+        <div class="mb-2">
+          <label class="form-label">备注（遇到的问题、需复核的重点等）</label>
+          <input type="text" class="form-control form-control-sm" id="gm-sub-note" placeholder="可留空">
+        </div>
+        <div class="gm-hint">点击「开始批改」标记为"批改中"；点击「提交复核」进入复核流程。</div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="gm-sub-start">开始批改</button>
+        <button type="button" class="btn btn-primary btn-sm" id="gm-sub-review">提交复核</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 复核操作 -->
+<div class="modal fade" id="gmReviewModal" tabindex="-1" aria-label="复核确认">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title">复核确认</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="gm-p-info" id="gm-rv-info"></div>
+        <div class="gm-stepper">
+          <span class="gm-step done">1 待分配</span><span class="gm-step-arrow">→</span>
+          <span class="gm-step done">2 待批改</span><span class="gm-step-arrow">→</span>
+          <span class="gm-step done">3 批改中</span><span class="gm-step-arrow">→</span>
+          <span class="gm-step active">4 待复核</span><span class="gm-step-arrow">→</span>
+          <span class="gm-step">5 已完成</span>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">复核结果</label>
+          <select class="form-select form-select-sm" id="gm-rv-result">
+            <option value="pass">通过 — 批改质量合格，进入完成状态</option>
+            <option value="reject">打回 — 存在问题，退回批改教师修改</option>
+          </select>
+        </div>
+        <div class="mb-1">
+          <label class="form-label">复核意见</label>
+          <textarea class="form-control form-control-sm" id="gm-rv-comment" rows="2" placeholder="请填写通过/打回的具体理由……"></textarea>
+        </div>
+        <div class="gm-hint">复核人 = 该学科组长 + 班级任课老师（排除批改教师本人）。打回时请写明具体问题，批改教师可看到并修改后重新提交。</div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="gm-rv-dismiss">暂时不复核</button>
+        <button type="button" class="btn btn-success btn-sm" id="gm-rv-save">确认提交</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 学科归类编排 -->
+<div class="modal fade" id="gmPlanModal" tabindex="-1" aria-label="学科归类编排">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered gm-plan-dialog">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title">学科归类编排</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="gm-plan-body"></div>
+      <div class="modal-footer py-2">
+        <span class="text-muted me-auto" style="font-size:12px;">用法：点「同科类合并」自动成组 → 点「+」并入其他学科、点学科标签上的「×」移除 → 点教师按钮增减参与老师 → 点「确定（保存安排）」</span>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="gm-plan-preview">预览分配</button>
+        <button type="button" class="btn btn-outline-danger btn-sm" id="gm-plan-reset">重置</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal" title="关闭后编排草稿仍会保留，点「确定（保存安排）」才写入批改任务">关闭</button>
+        <button type="button" class="btn btn-primary btn-sm" id="gm-plan-confirm">确定（保存安排）</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 分配预览 -->
+<div class="gm-preview-mask" id="gmPlanPreview">
+  <div class="gm-preview-card">
+    <div class="gm-preview-head">
+      <span>年级组批改分配预览</span>
+      <button type="button" class="btn-close ms-auto" id="gm-preview-x"></button>
+    </div>
+    <div class="gm-preview-body" id="gm-preview-body"></div>
+    <div class="gm-preview-foot">
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="gm-preview-close">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/lib/jquery.min.js"></script>
+<script src="../assets/lib/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/common.js?v=20261213c"></script>
+<script src="../assets/js/legacy-auth.js"></script>
+<script src="../assets/js/legacy-modals.js"></script>
+<script src="../assets/js/office-notice.js"></script>
+<script src="../assets/js/legacy-dropdown.js"></script>
+<script src="../assets/js/legacy-sysmodal.js"></script>
+<script src="../assets/js/legacy-import.js"></script>
+<script src="../assets/js/quick-import.js"></script>
+<script src="../assets/js/import-hub.js"></script>
+<script src="../assets/js/sj-datepicker.js?v=20261204m"></script>
+<script src="../assets/js/layout.js?v=20261213c"></script>
+<script src="../assets/js/theme-switcher.js?v=20261201"></script>
+<script src="../assets/js/ui.js?v=20261201c"></script>
+<script src="../assets/lib/xlsx.bundle.js"></script>
+<script src="../assets/js/excel-export.js?v=20261204m"></script>
+
+<script>
+SJ.onReady(function () {
+    if (!SJ.Auth.guard()) return;
+
+    var $content = Layout.render('grading', {
+        title: '批改管理',
+        breadcrumb: '系统首页 / 办公室 / 批改管理'
+    });
+
+    $content.addClass('is-fill');
+
+    var esc = SJ.Utils.escape;
+    var term = SJ.Utils.getCurrentTerm();
+    var KEY = (SJ.KEYS && SJ.KEYS.GRADING_TASKS) || 'sj_grading_tasks';
+
+    /* ==================== 5态状态机（方案A3） ==================== */
+    var STATUS_UNASSIGNED = '待分配';
+    var STATUS_PENDING    = '待批改';      // 已分配教师，等待教师开始
+    var STATUS_IN_PROGRESS = '批改中';     // 教师填报过已批份数
+    var STATUS_REVIEW     = '待复核';      // 教师提交复核
+    var STATUS_DONE       = '已完成';      // 复核通过
+
+    // 旧数据兼容：旧版只有 STATUS_WAIT='待批改' 和 STATUS_DONE='已完成'
+    // 迁移规则：
+    //   旧 status='待批改' 且 teacherId 为空 → STATUS_UNASSIGNED
+    //   旧 status='待批改' 且 teacherId 有值 → STATUS_PENDING
+    //   旧 status='已完成' → STATUS_DONE（保持）
+    function migrateStatus(t) {
+        if (t.status === STATUS_DONE || t.status === STATUS_REVIEW ||
+            t.status === STATUS_IN_PROGRESS || t.status === STATUS_PENDING ||
+            t.status === STATUS_UNASSIGNED) return t.status;
+        // 旧版 status 兼容
+        if (!t.status) return t.teacherId ? STATUS_PENDING : STATUS_UNASSIGNED;
+        if (String(t.status).indexOf('待分配') >= 0) return STATUS_UNASSIGNED;
+        if (String(t.status).indexOf('完成') >= 0) return STATUS_DONE;
+        // 其他旧版"待批改"等统一处理
+        return t.teacherId ? STATUS_PENDING : STATUS_UNASSIGNED;
+    }
+    function migrateTasks(tasks) {
+        var changed = false;
+        tasks.forEach(function (t) {
+            var ns = migrateStatus(t);
+            if (ns !== t.status) { t.status = ns; changed = true; }
+        });
+        if (changed) {
+            try { SJ.Dao.save(KEY, tasks); } catch (e) {}
+        }
+        return tasks;
+    }
+
+    var todayStr = SJ.Utils.today();
+
+    /* ==================== 基础数据 ==================== */
+    var SUPPORT_POS_KWS = ['厨房', '食堂', '炊事', '厨师', '帮厨', '超市', '保安', '门卫', '保洁', '清洁', '司机', '维修', '水电', '物业', '工勤', '后勤', '宿管', '宿舍阿姨'];
+    function isGone(t) {
+        return !t || t.status === '离职' || t.status === '退休';
+    }
+    function isSupportStaff(t) {
+        if (!t) return true;
+        // 统一口径：任教类别优先，其次职务/职称；部门（如「财务·超市」）不参与判断
+        return !SJ.Utils.isTeachingStaff(t);
+    }
+    function isCourseTeacherOut(t) {
+        return isGone(t) || (!!t && t.noTeach === true);
+    }
+    function isNoTeach(t) {
+        if (isGone(t)) return true;
+        if (t && t.noTeach === true) return true;
+        if (t && t.noTeach === false) return false;
+        return isSupportStaff(t);
+    }
+
+    var GRADE_ORDER = ['幼儿园', '学前班', '一年级', '二年级', '三年级', '四年级', '五年级', '六年级', '七年级', '八年级', '九年级'];
+    function gradeWeight(name) {
+        var idx = GRADE_ORDER.indexOf(String(name || ''));
+        return idx < 0 ? 99 : idx;
+    }
+
+    var grades = (SJ.Dao.listByTerm(SJ.KEYS.GRADES, term) || []).slice().sort(function (a, b) {
+        var wa = gradeWeight(a.name), wb = gradeWeight(b.name);
+        if (wa !== wb) return wa - wb;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'zh', { numeric: true });
+    });
+    var gradeOrder = {};
+    grades.forEach(function (g, i) { gradeOrder[g.id] = i; });
+
+    var classes = (SJ.Dao.listByTerm(SJ.KEYS.CLASSES, term) || []).slice().sort(function (a, b) {
+        var ga = gradeOrder[a.gradeId], gb = gradeOrder[b.gradeId];
+        if (ga !== gb) return (ga === undefined ? 99 : ga) - (gb === undefined ? 99 : gb);
+        return String(a.name || '').localeCompare(String(b.name || ''), 'zh', { numeric: true });
+    });
+    var students = (SJ.Dao.listByTerm(SJ.KEYS.STUDENTS, term) || []).filter(function (s) {
+        return !s.dropout;
+    });
+
+    var subjects = (SJ.Dao.list(SJ.KEYS.SUBJECTS) || []).filter(function (s) {
+        return s.enabled !== false && !s.noExam;
+    }).sort(function (a, b) { return (a.sort || 99) - (b.sort || 99); });
+
+    var examTypes = (SJ.Dao.list(SJ.KEYS.EXAM_TYPES) || []).slice().sort(function (a, b) {
+        return (a.sort || 99) - (b.sort || 99);
+    });
+
+    var courses = (SJ.Dao.list(SJ.KEYS.COURSES) || []).filter(function (c) {
+        return c.term === term;
+    });
+
+    var tasks = migrateTasks(SJ.Dao.listByTerm(KEY, term) || []);
+
+    var allTeachers = SJ.Dao.list(SJ.KEYS.TEACHERS) || [];
+    var termTeachers = SJ.Dao.listByTerm(SJ.KEYS.TEACHERS, term) || [];
+    var gradeMap = {}, classMap = {}, subjectMap = {}, teacherMap = {}, teacherIdSet = {};
+    allTeachers.forEach(function (t) { teacherMap[t.id] = t; });
+    var courseTeacherIds = {};
+    courses.forEach(function (c) {
+        if (!c.teacherId) return;
+        courseTeacherIds[c.teacherId] = true;
+        if (!teacherMap[c.teacherId]) {
+            teacherMap[c.teacherId] = { id: c.teacherId, name: c.teacherName || '未命名教师', teacherNo: '' };
+        }
+    });
+    courses.forEach(function (c) {
+        if (c.teacherId) return;
+        var nm = String(c.teacherName || '').trim();
+        if (!nm) return;
+        var hit = allTeachers.filter(function (t) { return String(t.name || '').trim() === nm; });
+        if (hit.length === 1) {
+            c.teacherId = hit[0].id;
+            courseTeacherIds[hit[0].id] = true;
+        }
+    });
+    var teacherList = [], teacherSeen = {};
+    function addTeacher(t) {
+        if (!t || !t.id || teacherSeen[t.id]) return;
+        teacherSeen[t.id] = true;
+        teacherList.push(t);
+    }
+    Object.keys(courseTeacherIds).forEach(function (id) {
+        if (!isCourseTeacherOut(teacherMap[id])) addTeacher(teacherMap[id]);
+    });
+    (termTeachers.length ? termTeachers : allTeachers).forEach(function (t) {
+        if (!isNoTeach(t)) addTeacher(teacherMap[t.id] || t);
+    });
+    var teachers = teacherList.sort(function (a, b) { return SJ.Utils.compareStaff(a, b); });
+
+    grades.forEach(function (g) { gradeMap[g.id] = g; });
+    classes.forEach(function (c) { classMap[c.id] = c; });
+    subjects.forEach(function (s) { subjectMap[s.id] = s; });
+    teachers.forEach(function (t) { teacherIdSet[t.id] = true; });
+
+    /* ==================== 三语种分组 ==================== */
+    var LANG_GROUPS = {
+        zh:   { label: '中文类',      short: '中文' },
+        myen: { label: '缅文/英文类', short: '缅英' },
+        wa:   { label: '佤文类',      short: '佤文' }
+    };
+    function subjectLangGroup(subjectId) {
+        var s = subjectMap[subjectId];
+        var name = s ? String(s.name) : '';
+        if (/佤/.test(name)) return 'wa';
+        if (/缅|英|外语/.test(name)) return 'myen';
+        return 'zh';
+    }
+    function subjectFamily(subjectId) {
+        var s = subjectMap[subjectId];
+        var name = s ? String(s.name) : '';
+        if (/语文|语言|拼音|阅读|写作|作文|写字|书法/.test(name)) return '语文组';
+        if (/数学|算术/.test(name)) return '数学组';
+        if (/缅|英|外语/.test(name)) return '缅英组';
+        if (/佤/.test(name)) return '佤文组';
+        return name || '其他';
+    }
+    // 四大类：佤文类、缅文/英文类优先按语种；其余按学科分为文科类、理科类
+    function subjectCat(subjectId) {
+        var lg = subjectLangGroup(subjectId);
+        if (lg === 'wa') return 'wa';
+        if (lg === 'myen') return 'myen';
+        var name = subjectName(subjectId);
+        if (/数学|算术|科学|物理|化学|生物|体育|信息|计算机/.test(name)) return 'sci';
+        return 'art';
+    }
+    function familyKey(subjectId) {
+        return subjectLangGroup(subjectId) + ':' + subjectFamily(subjectId);
+    }
+    var SUBJECT_ORDER = ['语文', '语言', '拼音', '数学', '佤语', '缅文', '英文', '道法', '体育'];
+    function subjectRank(subjectId) {
+        var s = subjectMap[subjectId];
+        var i = SUBJECT_ORDER.indexOf(String(s ? s.name : '').trim());
+        return i < 0 ? 999 : i;
+    }
+    function isStandardSubject(subjectId) {
+        return subjectRank(subjectId) < 999;
+    }
+    function gradeName(id) { return (gradeMap[id] && gradeMap[id].name) || ''; }
+    function className(id) { return (classMap[id] && classMap[id].name) || ''; }
+    function subjectName(id) { return (subjectMap[id] && subjectMap[id].name) || ''; }
+    function teacherName(id) { return (teacherMap[id] && teacherMap[id].name) || ''; }
+    function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+    function classStudentCount(classId) {
+        var n = 0;
+        students.forEach(function (s) { if (s.classId === classId) n++; });
+        return n;
+    }
+    function taskPapers(t) {
+        var n = classStudentCount(t.classId);
+        return n > 0 ? n : num(t.total);
+    }
+    // 批改高年级（四年级及以上）试卷难度更大：按任务班级年级判断，折算工作量时加权，自动安排时尽量少分给同一教师
+    var HIGH_GRADE_WEIGHT = 2;
+    // 折算工作量时单个任务不低于平均班额：避免小班（高年级常见）被算得过轻，导致同一老师被多排班次
+    var LOAD_BASELINE = 0;
+    function computeLoadBaseline() {
+        var sum = 0, cnt = 0;
+        Object.keys(classMap).forEach(function (id) {
+            var n = classStudentCount(id);
+            if (n > 0) { sum += n; cnt++; }
+        });
+        LOAD_BASELINE = cnt ? sum / cnt : 0;
+    }
+    var GRADE_NUM = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+    function gradeLevelOf(classId) {
+        var cl = classMap[classId];
+        if (!cl) return 0;
+        var gname = String(gradeName(cl.gradeId) || cl.gradeName || cl.name || '');
+        var m = gname.match(/[一二三四五六七八九十]/) || gname.match(/(\d+)/);
+        if (!m) return 0;
+        return /^\d+$/.test(m[0]) ? num(m[0]) : (GRADE_NUM[m[0]] || 0);
+    }
+    function isHighGradeClass(classId) {
+        return gradeLevelOf(classId) >= 4;
+    }
+    function loadPapers(classId) {
+        var n = classStudentCount(classId);
+        if (n <= 0) n = 1;
+        if (LOAD_BASELINE > 0 && n < LOAD_BASELINE) n = LOAD_BASELINE;
+        return isHighGradeClass(classId) ? n * HIGH_GRADE_WEIGHT : n;
+    }
+    function taskLoadPapers(t) {
+        var n = taskPapers(t);
+        if (n <= 0) n = 1;
+        if (LOAD_BASELINE > 0 && n < LOAD_BASELINE) n = LOAD_BASELINE;
+        return isHighGradeClass(t.classId) ? n * HIGH_GRADE_WEIGHT : n;
+    }
+    function requiredSample(t) {
+        var p = taskPapers(t);
+        return Math.min(p, Math.max(1, Math.ceil(p * 0.2)));
+    }
+
+    /* ==================== 任课关系 ==================== */
+    var teachBySubject = {};
+    var teachByFamily = {};
+    var teachByLevel = {};
+    var teachByLang = {};
+    var teachByName = {};
+    var selfMap = {};
+    courses.forEach(function (c) {
+        if (!c.teacherId || !c.subjectId) return;
+        var g = subjectLangGroup(c.subjectId);
+        var fk = familyKey(c.subjectId);
+        (teachBySubject[c.subjectId] = teachBySubject[c.subjectId] || {})[c.teacherId] = true;
+        (teachByName[subjectFamily(c.subjectId)] = teachByName[subjectFamily(c.subjectId)] || {})[c.teacherId] = true;
+        (teachByFamily[fk] = teachByFamily[fk] || {})[c.teacherId] = true;
+        // 文种只按标准考试学科判定：音乐/舞蹈/劳动等非考试学科不能把缅英老师算成中文类
+        if (isStandardSubject(c.subjectId)) {
+            (teachByLang[g] = teachByLang[g] || {})[c.teacherId] = true;
+        }
+        var gid = c.gradeId || (c.classId && classMap[c.classId] ? classMap[c.classId].gradeId : '');
+        if (gid) {
+            (teachByLevel[gid + '|' + fk] = teachByLevel[gid + '|' + fk] || {})[c.teacherId] = true;
+        }
+        if (c.classId) {
+            (selfMap[c.classId + '|' + c.subjectId] = selfMap[c.classId + '|' + c.subjectId] || {})[c.teacherId] = true;
+        }
+    });
+    function isSelf(teacherId, classId, subjectId) {
+        return !!(teacherId && selfMap[classId + '|' + subjectId] &&
+            selfMap[classId + '|' + subjectId][teacherId]);
+    }
+
+    /* ==================== 学科组长 ==================== */
+    var LEAD_KEY = 'sj_grading_subject_leads';
+    var allLeads = {};
+    try { allLeads = JSON.parse(localStorage.getItem(LEAD_KEY) || '{}') || {}; } catch (e) { allLeads = {}; }
+    var leads = allLeads[term] || {};
+
+    function leaderOf(subjectId) {
+        var lid = leads[subjectId] || '';
+        if (lid) return lid;
+        // 学科归类编排后同科类共用组长：本学科未设组长时，沿用同科类已设组长的学科
+        var fk = familyKey(subjectId);
+        for (var sid in leads) {
+            if (leads[sid] && familyKey(sid) === fk) return leads[sid];
+        }
+        return '';
+    }
+    function reviewersOf(t) {
+        var out = [], seen = {};
+        var leadId = leaderOf(t.subjectId);
+        if (leadId && teacherMap[leadId]) {
+            out.push({ id: leadId, name: teacherName(leadId), lead: true });
+            seen[leadId] = true;
+        }
+        var classPool = selfMap[t.classId + '|' + t.subjectId] || {};
+        Object.keys(classPool).forEach(function (id) {
+            if (!teacherMap[id] || id === t.teacherId) return;
+            if (seen[id] && id !== leadId) return;
+            seen[id] = true;
+            out.push({ id: id, name: teacherName(id), lead: false });
+        });
+        out.sort(function (a, b) {
+            if (a.lead !== b.lead) return a.lead ? -1 : 1;
+            return SJ.Utils.compareStaff(teacherMap[a.id], teacherMap[b.id]);
+        });
+        return out;
+    }
+    function reviewerText(t) {
+        var list = reviewersOf(t);
+        if (!list.length) return '未设置';
+        return list.map(function (r) { return r.name + (r.lead ? '（组长）' : ''); }).join('、');
+    }
+    function defaultReviewer(t) {
+        var list = reviewersOf(t);
+        if (!list.length) return '';
+        return list[0].id;
+    }
+
+    /* ==================== 不批改学科 ==================== */
+    var EXCLUDE_KEY = 'sj_grading_excluded_subjects';
+    var excludedSubjectIds = {};
+    try {
+        (JSON.parse(localStorage.getItem(EXCLUDE_KEY) || '[]') || []).forEach(function (id) {
+            excludedSubjectIds[id] = true;
+        });
+    } catch (e) { excludedSubjectIds = {}; }
+
+    /* ==================== 页面骨架 ==================== */
+        $content.html(
+        '<p class="page-desc" id="gmStats" style="display:none;"></p>' +
+        '<div class="panel">' +
+            '<div class="panel-toolbar">' +
+                '<div class="gm-filters">' +
+                    '<select class="form-select form-select-sm" id="gm-f-exam"></select>' +
+                    '<select class="form-select form-select-sm" id="gm-f-group">' +
+                        '<option value="">全部批改组</option>' +
+                        '<option value="zh">中文类</option>' +
+                        '<option value="myen">缅文/英文类</option>' +
+                        '<option value="wa">佤文类</option>' +
+                    '</select>' +
+                    '<select class="form-select form-select-sm" id="gm-f-status">' +
+                        '<option value="">全部状态</option>' +
+                        '<option value="待分配">待分配</option>' +
+                        '<option value="待批改">待批改</option>' +
+                        '<option value="批改中">批改中</option>' +
+                        '<option value="待复核">待复核</option>' +
+                        '<option value="已完成">已完成</option>' +
+                    '</select>' +
+                    '<select class="form-select form-select-sm" id="gm-f-grade"><option value="">全部年级</option></select>' +
+                    '<select class="form-select form-select-sm" id="gm-f-teacher"><option value="">全部教师</option></select>' +
+                    '<select class="form-select form-select-sm" id="gm-f-subject"><option value="">全部学科</option></select>' +
+                    '<button type="button" class="btn btn-ghost btn-sm" id="gm-reset">重置</button>' +
+                '</div>' +
+                '<div class="btn-group-action">' +
+                    '<button type="button" class="btn btn-primary btn-sm" id="gm-auto">一键公平安排</button>' +
+                    '<button type="button" class="btn btn-outline-primary btn-sm" id="gm-export">导出Excel</button>' +
+                    '<select class="form-select form-select-sm" id="gm-export-mode" title="导出方式">' +
+                        '<option value="all">综合</option>' +
+                        '<option value="byteacher">分工作表</option>' +
+                    '</select>' +
+                    '<div class="ds-more">' +
+                        '<button type="button" class="btn btn-sm btn-outline-secondary ds-more-btn" aria-haspopup="true" aria-expanded="false"><i class="bi bi-three-dots" aria-hidden="true"></i><span>更多</span></button>' +
+                        '<div class="ds-menu">' +
+                            '<div class="ds-menu-label">设置</div>' +
+                            '<button type="button" class="ds-menu-item" id="gm-plan">学科归类编排</button>' +
+                            '<button type="button" class="ds-menu-item" id="gm-leads">学科组长</button>' +
+                            '<button type="button" class="ds-menu-item" id="gm-exclude">不批改学科</button>' +
+                            '<div class="ds-menu-sep"></div>' +
+                            '<button type="button" class="ds-menu-item is-danger" id="gm-clear">清除本考试</button>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="gm-load" id="gmLoad"></div>' +
+            '<div class="table-card">' +
+                '<table class="data-table gm-table">' +
+                    '<thead><tr>' +
+                        '<th class="col-num">#</th>' +
+                        '<th>批改组</th>' +
+                        '<th class="col-name">年级/班级</th>' +
+                        '<th class="col-subject">学科/题目</th>' +
+                        '<th>份数</th>' +
+                        '<th>批改教师</th>' +
+                        '<th>复核人</th>' +
+                        '<th>复核结果</th>' +
+                        '<th>抽检</th>' +
+                        '<th>状态</th>' +
+                        '<th class="cell-actions">操作</th>' +
+                    '</tr></thead>' +
+                    '<tbody id="gmBody"></tbody>' +
+                '</table>' +
+            '</div>' +
+        '</div>'
+    );
+
+    /* ==================== 筛选状态 ==================== */
+    var STATE_KEY = 'sj_grading_page_state';
+    var state = { exam: '', langGroup: '', gradeId: '', teacherId: '', subjectId: '', status: '' };
+    try {
+        var saved = JSON.parse(sessionStorage.getItem(STATE_KEY) || '{}') || {};
+        ['exam', 'langGroup', 'gradeId', 'teacherId', 'subjectId', 'status'].forEach(function (k) {
+            if (saved[k] !== undefined && saved[k] !== null) state[k] = saved[k];
+        });
+    } catch (e) {}
+    function saveState() {
+        try { sessionStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function taskRank(t) {
+        var g = gradeOrder[t.gradeId];
+        return g === undefined ? 99 : g;
+    }
+    function getFilteredTasks() {
+        // 未选择考试时不展示其他考试的混合数据（下拉显示的是「请选择考试」）
+        if (!state.exam) return [];
+        return tasks.filter(function (t) {
+            if (excludedSubjectIds[t.subjectId]) return false;
+            if (!isStandardSubject(t.subjectId)) return false;
+            if (state.exam && t.examName !== state.exam) return false;
+            if (state.langGroup && subjectLangGroup(t.subjectId) !== state.langGroup) return false;
+            if (state.gradeId && t.gradeId !== state.gradeId) return false;
+            if (state.teacherId && t.teacherId !== state.teacherId) return false;
+            if (state.subjectId && t.subjectId !== state.subjectId) return false;
+            if (state.status && t.status !== state.status) return false;
+            return true;
+        }).sort(function (a, b) {
+            var ga = taskRank(a), gb = taskRank(b);
+            if (ga !== gb) return ga - gb;
+            var ca = String(a.className || className(a.classId));
+            var cb = String(b.className || className(b.classId));
+            var cc = ca.localeCompare(cb, 'zh', { numeric: true });
+            if (cc) return cc;
+            return subjectRank(a.subjectId) - subjectRank(b.subjectId);
+        });
+    }
+    function scopeTasks() {
+        if (!state.exam) return [];
+        return tasks.filter(function (t) {
+            if (excludedSubjectIds[t.subjectId]) return false;
+            if (!isStandardSubject(t.subjectId)) return false;
+            return t.examName === state.exam;
+        });
+    }
+    function reloadTasks() {
+        tasks = migrateTasks(SJ.Dao.listByTerm(KEY, term) || []);
+    }
+    function persistTask(t) {
+        var all = SJ.Dao.list(KEY) || [];
+        var idx = -1;
+        for (var i = 0; i < all.length; i++) if (all[i].id === t.id) { idx = i; break; }
+        if (idx >= 0) all[idx] = t; else all.push(t);
+        SJ.Dao.save(KEY, all);
+        reloadTasks();
+    }
+
+    /* ==================== 筛选下拉 ==================== */
+    function fillExamFilter() {
+        var seen = {}, list = [];
+        tasks.forEach(function (t) {
+            if (t.examName && !seen[t.examName]) { seen[t.examName] = true; list.push(t.examName); }
+        });
+        examTypes.forEach(function (et) {
+            if (et.name && !seen[et.name]) { seen[et.name] = true; list.push(et.name); }
+        });
+        var html = '<option value="">请选择考试</option>';
+        list.forEach(function (n) { html += '<option value="' + esc(n) + '">' + esc(n) + '</option>'; });
+        $('#gm-f-exam').html(html);
+        if (state.exam && !seen[state.exam]) state.exam = '';
+        $('#gm-f-exam').val(state.exam);
+    }
+    function fillGradeFilter() {
+        var html = '<option value="">全部年级</option>';
+        grades.forEach(function (g) { html += '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>'; });
+        $('#gm-f-grade').html(html);
+        $('#gm-f-grade').val(state.gradeId || '');
+    }
+    function fillTeacherFilter() {
+        var html = '<option value="">全部教师</option>' + SJ.Utils.staffOptionGroups(teachers, { placeholder: false });
+        $('#gm-f-teacher').html(html);
+        if (state.teacherId && !$('#gm-f-teacher option[value="' + state.teacherId + '"]').length) state.teacherId = '';
+        $('#gm-f-teacher').val(state.teacherId || '');
+    }
+    function fillSubjectFilter() {
+        var list = subjects.filter(function (s) {
+            return SUBJECT_ORDER.indexOf(String(s.name || '').trim()) >= 0;
+        }).sort(function (a, b) {
+            return subjectRank(a.id) - subjectRank(b.id);
+        });
+        var html = '<option value="">全部学科</option>';
+        list.forEach(function (s) { html += '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; });
+        $('#gm-f-subject').html(html);
+        if (state.subjectId && !$('#gm-f-subject option[value="' + state.subjectId + '"]').length) state.subjectId = '';
+        $('#gm-f-subject').val(state.subjectId || '');
+    }
+    function fillFilters() {
+        fillExamFilter();
+        fillGradeFilter();
+        fillTeacherFilter();
+        fillSubjectFilter();
+        $('#gm-f-group').val(state.langGroup || '');
+        $('#gm-f-status').val(state.status || '');
+    }
+
+    /* ==================== 统计与工作量 ==================== */
+    function loadOf(list) {
+        // 显示用实际卷数；高年级加权只用于分配平衡，不在界面上放大份数
+        var byTeacher = {};
+        var group = { zh: {}, myen: {}, wa: {} };
+        list.forEach(function (t) {
+            if (!t.teacherId) return;
+            var g = subjectLangGroup(t.subjectId);
+            var total = taskPapers(t);
+            var x = byTeacher[t.teacherId] || (byTeacher[t.teacherId] = { count: 0, papers: 0 });
+            x.count++; x.papers += total;
+            var y = group[g][t.teacherId] || (group[g][t.teacherId] = { count: 0, papers: 0 });
+            y.count++; y.papers += total;
+        });
+        return { byTeacher: byTeacher, group: group };
+    }
+
+    function renderStats() {
+        var list = scopeTasks();
+        var unassigned = 0, pending = 0, progress = 0, review = 0, done = 0;
+        var classIds = {};
+        list.forEach(function (t) {
+            switch (t.status) {
+                case STATUS_UNASSIGNED:  unassigned++; break;
+                case STATUS_PENDING:     pending++; break;
+                case STATUS_IN_PROGRESS: progress++; break;
+                case STATUS_REVIEW:      review++; break;
+                case STATUS_DONE:        done++; break;
+            }
+            if (t.classId) classIds[t.classId] = true;
+        });
+        var studentCount = 0;
+        students.forEach(function (s) { if (s.classId && classIds[s.classId]) studentCount++; });
+        $('#gmStats').html(
+            '考试：<b>' + esc(state.exam || '未选择') + '</b>' +
+            ' · 学生 <b>' + studentCount + '</b> 人' +
+            ' · 任务 <b>' + list.length + '</b>' +
+            ' · <b class="need">待分配 ' + unassigned + '</b>' +
+            ' · 待批 ' + pending +
+            ' · 批改中 <b>' + progress + '</b>' +
+            ' · 待复核 <b>' + review + '</b>' +
+            ' · 已完成 <b class="num-positive">' + done + '</b>'
+        );
+    }
+
+    function renderLoad() {
+        var list = scopeTasks();
+        var info = loadOf(list);
+        // 按所批学科的四大类给教师分类（同一老师跨类时，取项数多的一类，平手按 文→理→缅英→佤 顺序）
+        var catOf = {};
+        list.forEach(function (t) {
+            if (!t.teacherId) return;
+            var c = catOf[t.teacherId] || (catOf[t.teacherId] = { art: 0, sci: 0, myen: 0, wa: 0 });
+            c[subjectCat(t.subjectId)]++;
+        });
+        var CAT_ORDER = ['art', 'sci', 'myen', 'wa'];
+        var html = '<span class="gm-load-title">教师工作量</span>';
+        var any = false;
+        [['art', '文科类'], ['sci', '理科类'], ['myen', '缅文/英文类'], ['wa', '佤文类']].forEach(function (grp) {
+            var ids = Object.keys(info.byTeacher).filter(function (id) {
+                var c = catOf[id] || {};
+                var best = '', bn = -1;
+                CAT_ORDER.forEach(function (k) {
+                    var n = c[k] || 0;
+                    if (n > bn) { bn = n; best = k; }
+                });
+                return best === grp[0];
+            });
+            if (!ids.length) return;
+            // 组内顺序：职务类别 → 姓名（不按工号，避免两套系统工号不一致导致个别教师顺序不同）
+            ids.sort(function (a, b) {
+                var ra = SJ.Utils.staffRank(teacherMap[a]), rb = SJ.Utils.staffRank(teacherMap[b]);
+                if (ra !== rb) return ra - rb;
+                return String(teacherName(a)).localeCompare(String(teacherName(b)), 'zh-CN');
+            });
+            any = true;
+            html += '<span class="gm-load-group"><span class="gm-load-glabel">' + grp[1] + '</span>';
+            ids.forEach(function (id) {
+                var x = info.byTeacher[id];
+                html += '<span class="gm-load-chip">' + esc(teacherName(id)) +
+                    ' <b>' + x.count + '</b>项·' + Math.round(x.papers) + '份' +
+                    '</span>';
+            });
+            html += '</span>';
+        });
+        var unassigned = scopeTasks().filter(function (t) { return !t.teacherId; }).length;
+        if (!any && !unassigned) {
+            html += '<span class="gm-load-empty">暂无已分配的批改任务</span>';
+        }
+        if (unassigned) {
+            html += '<span class="gm-load-chip over">待分配 <b>' + unassigned + '</b></span>';
+        }
+        $('#gmLoad').html(html);
+    }
+
+    /* ==================== 教师候选 ==================== */
+    function teacherChoiceIds(t) {
+        var exact = Object.keys(teachByFamily[familyKey(t.subjectId)] || {});
+        var lang = Object.keys(teachByLang[subjectLangGroup(t.subjectId)] || {});
+        var all = teachers.map(function (x) { return x.id; });
+        var seen = {}, out = [];
+        [exact, lang, all].forEach(function (arr) {
+            arr.forEach(function (id) {
+                if (!teacherMap[id] || !teacherIdSet[id] || seen[id]) return;
+                seen[id] = true;
+                out.push(id);
+            });
+        });
+        return out;
+    }
+    function teacherOptionsHtml(selected, info, task) {
+        var byTeacher = info ? info.byTeacher : {};
+        var ids = teacherChoiceIds(task).filter(function (id) {
+            return !(isSelf(id, task.classId, task.subjectId) && id !== selected);
+        });
+        var recs = ids.map(function (id) {
+            var base = teacherMap[id] || { id: id, name: teacherName(id) };
+            var x = byTeacher[id] || { count: 0, papers: 0 };
+            var rec = {};
+            for (var k in base) rec[k] = base[k];
+            rec.__extra = '（' + x.count + '项·' + Math.round(x.papers) + '份）' +
+                (isSelf(id, task.classId, task.subjectId) ? '·本人' : '');
+            return rec;
+        });
+        return '<option value="">待分配</option>' + SJ.Utils.staffOptionGroups(recs, {
+            value: function (t) { return t.id; },
+            selected: selected || '',
+            placeholder: false,
+            suffix: function (t) { return t.__extra || ''; }
+        });
+    }
+
+    /* ==================== 状态徽章 ==================== */
+    function statusBadge(status) {
+        var map = {};
+        map[STATUS_UNASSIGNED] = 'gm-badge unassigned';
+        map[STATUS_PENDING]    = 'gm-badge pending';
+        map[STATUS_IN_PROGRESS]= 'gm-badge progress';
+        map[STATUS_REVIEW]     = 'gm-badge review';
+        map[STATUS_DONE]       = 'gm-badge done';
+        return '<span class="' + (map[status] || 'gm-badge pending') + '">' + esc(status || STATUS_PENDING) + '</span>';
+    }
+
+    /* ==================== 表格 ==================== */
+    function renderTable() {
+        var list = getFilteredTasks();
+        if (!list.length) {
+            $('#gmBody').html('<tr><td colspan="11" class="text-center text-muted" style="padding:44px 0">' +
+                (state.exam
+                    ? '当前筛选下没有批改任务，点击工具条上「一键公平安排」自动生成'
+                    : '请先在上方选择考试，再点击「一键公平安排」') +
+                '</td></tr>');
+            return;
+        }
+        var info = loadOf(scopeTasks());
+        var html = '';
+        list.forEach(function (t, i) {
+            var g = subjectLangGroup(t.subjectId);
+            var total = taskPapers(t);
+            var mode = t.gradingMode || 'whole';
+
+            var teacherHtml = '<select class="form-select form-select-sm" data-id="' + esc(t.id) + '">' +
+                teacherOptionsHtml(t.teacherId || '', info, t) + '</select>';
+            if (t.teacherId && isSelf(t.teacherId, t.classId, t.subjectId)) {
+                teacherHtml += '<span class="gm-self" title="该教师任教本班本学科">本人</span>';
+            }
+
+            // 批改模式标签
+            var subjectHtml =
+                '<b>' + esc(t.subjectName || subjectName(t.subjectId)) + '</b>' +
+                '<div class="gm-sub">' +
+                    '<span class="gm-mode-tag gm-mode-' + mode + '">' +
+                        (mode === 'flow' ? '流水' : '整卷') + '</span>' +
+                        (t.itemType ? '<span class="gm-item-type">' + esc(t.itemType) + '</span>' : '') +
+                '</div>';
+
+            // 复核结果
+            var rvHtml;
+            if (t.reviewResult === 'pass') {
+                rvHtml = '<div class="gm-review-cell">' +
+                    '<span class="gm-review-result pass">通过</span>' +
+                    (t.reviewComment ? '<div class="gm-review-comment">' + esc(t.reviewComment) + '</div>' : '') +
+                    (t.reviewedAt ? '<div class="gm-review-time">' + esc(t.reviewedAt) + '</div>' : '') +
+                '</div>';
+            } else if (t.reviewResult === 'reject') {
+                rvHtml = '<div class="gm-review-cell">' +
+                    '<span class="gm-review-result reject">打回</span>' +
+                    (t.reviewComment ? '<div class="gm-review-comment">' + esc(t.reviewComment) + '</div>' : '') +
+                    (t.reviewedAt ? '<div class="gm-review-time">' + esc(t.reviewedAt) + '</div>' : '') +
+                '</div>';
+            } else if (t.status === STATUS_REVIEW) {
+                rvHtml = '<div class="gm-review-cell gm-muted">待复核操作…</div>';
+            } else {
+                rvHtml = '<div class="gm-review-cell gm-muted">—</div>';
+            }
+
+            // 抽检
+            var sampleHtml = (function () {
+                var need = requiredSample(t), ck = num(t.sampleChecked), er = num(t.sampleErrors);
+                if (ck <= 0) return '<span class="gm-muted">未抽检</span>';
+                return '<span class="' + (ck >= need ? 'gm-ok' : 'gm-issue') + '">' + ck + '/' + need + '</span>' +
+                    (er > 0 ? '<div class="gm-sub">问题 ' + er + ' 份</div>' : '');
+            })();
+
+            // 复核人显示
+            var revHtml = (function () {
+                var revs = reviewersOf(t);
+                if (!revs.length) return '<span class="gm-muted">未设置</span>';
+                return revs.map(function (r) {
+                    return '<span class="gm-rev' + (r.lead ? ' lead' : '') + '">' +
+                        esc(r.name) + (r.lead ? '·组长' : '') + '</span>';
+                }).join('');
+            })();
+
+            // 操作按钮（按状态显示不同动作）
+            var actionBtns = [];
+            if (t.status === STATUS_UNASSIGNED) {
+                // 仅删除
+                actionBtns.push('<button type="button" class="btn btn-outline-danger" data-act="del" data-id="' + esc(t.id) + '">删除</button>');
+            } else if (t.status === STATUS_PENDING) {
+                // 开始批改 / 删除 / 抽检
+                actionBtns.push('<button type="button" class="btn btn-outline-primary" data-act="start" data-id="' + esc(t.id) + '">开始批改</button>');
+                actionBtns.push('<button type="button" class="btn btn-outline-info" data-act="sample" data-id="' + esc(t.id) + '">抽检</button>');
+                actionBtns.push('<button type="button" class="btn btn-outline-danger" data-act="del" data-id="' + esc(t.id) + '">删除</button>');
+            } else if (t.status === STATUS_IN_PROGRESS) {
+                // 提交复核 / 抽检
+                actionBtns.push('<button type="button" class="btn btn-primary" data-act="submit" data-id="' + esc(t.id) + '">提交复核</button>');
+                actionBtns.push('<button type="button" class="btn btn-outline-info" data-act="sample" data-id="' + esc(t.id) + '">抽检</button>');
+            } else if (t.status === STATUS_REVIEW) {
+                // 复核通过 / 复核打回 / 抽检 / 撤回
+                actionBtns.push('<button type="button" class="btn btn-success" data-act="review-pass" data-id="' + esc(t.id) + '">复核通过</button>');
+                actionBtns.push('<button type="button" class="btn btn-outline-danger" data-act="review-reject" data-id="' + esc(t.id) + '">复核打回</button>');
+                actionBtns.push('<button type="button" class="btn btn-outline-info" data-act="sample" data-id="' + esc(t.id) + '">抽检</button>');
+                actionBtns.push('<button type="button" class="btn btn-outline-secondary" data-act="recall" data-id="' + esc(t.id) + '">撤回</button>');
+            } else if (t.status === STATUS_DONE) {
+                // 撤销完成 / 抽检
+                actionBtns.push('<button type="button" class="btn btn-outline-secondary" data-act="toggle" data-id="' + esc(t.id) + '">撤销完成</button>');
+                actionBtns.push('<button type="button" class="btn btn-outline-info" data-act="sample" data-id="' + esc(t.id) + '">抽检</button>');
+            }
+
+            html += '<tr>' +
+                '<td>' + (i + 1) + '</td>' +
+                '<td><span class="gm-group-tag gm-group-' + g + '">' + esc(LANG_GROUPS[g].label) + '</span></td>' +
+                '<td class="col-name">' + esc(t.gradeName || gradeName(t.gradeId)) +
+                    '<div class="gm-sub">' + esc(t.className || className(t.classId)) + '</div></td>' +
+                '<td class="col-subject">' + subjectHtml + '</td>' +
+                '<td>' + total + '</td>' +
+                '<td class="gm-select-cell">' + teacherHtml + '</td>' +
+                '<td class="col-review">' + revHtml + '</td>' +
+                rvHtml +
+                '<td>' + sampleHtml + '</td>' +
+                '<td>' + statusBadge(t.status) + '</td>' +
+                '<td class="gm-actions">' + actionBtns.join('') + '</td>' +
+            '</tr>';
+        });
+        $('#gmBody').html(html);
+    }
+
+    function refreshAll() {
+        renderStats();
+        renderLoad();
+        renderTable();
+    }
+
+    /* ==================== 一键公平安排 ==================== */
+    function examSubjectIds() {
+        var map = {};
+        subjects.forEach(function (s) { map[s.id] = true; });
+        return map;
+    }
+    function buildPairs() {
+        var allowed = examSubjectIds();
+        var seen = {}, pairs = [];
+        courses.forEach(function (c) {
+            if (!c.classId || !c.subjectId) return;
+            if (!classMap[c.classId] || !allowed[c.subjectId]) return;
+            if (!isStandardSubject(c.subjectId)) return;
+            if (excludedSubjectIds[c.subjectId]) return;
+            var k = c.classId + '|' + c.subjectId;
+            if (seen[k]) return;
+            seen[k] = true;
+            pairs.push({ classId: c.classId, subjectId: c.subjectId });
+        });
+        if (!pairs.length) {
+            classes.forEach(function (cl) {
+                subjects.forEach(function (s) {
+                    if (!isStandardSubject(s.id)) return;
+                    if (excludedSubjectIds[s.id]) return;
+                    pairs.push({ classId: cl.id, subjectId: s.id });
+                });
+            });
+        }
+        return pairs;
+    }
+    function bestOf(pool, load, isHigh, weight) {
+        var tol = weight || 0;
+        pool.sort(function (a, b) {
+            var la = load[a] || { count: 0, papers: 0, high: 0 };
+            var lb = load[b] || { count: 0, papers: 0, high: 0 };
+            var dp = la.papers - lb.papers;
+            // 总量差距超过一个任务量时先保总量均衡；差距很小时再优先给「已接高年级任务最少」的老师
+            if (Math.abs(dp) > tol) return dp;
+            if (isHigh && (la.high || 0) !== (lb.high || 0)) return (la.high || 0) - (lb.high || 0);
+            if (dp) return dp;
+            if (la.count !== lb.count) return la.count - lb.count;
+            return SJ.Utils.compareStaff(teacherMap[a], teacherMap[b]);
+        });
+        return pool[0] || '';
+    }
+    function pickTeacher(task, load) {
+        var fam = subjectFamily(task.subjectId);
+        var exact = Object.keys(teachByFamily[familyKey(task.subjectId)] || {});
+        if (fam === '语文组') exact = exact.concat(Object.keys(teachByName['道法'] || {}));
+        if (fam === '数学组') exact = exact.concat(Object.keys(teachByName['体育'] || {}));
+        var lang = Object.keys(teachByLang[task.langGroup] || {});
+        var all = teachers.map(function (t) { return t.id; });
+        var pools = [exact, lang, all];
+        for (var i = 0; i < pools.length; i++) {
+            var pool = pools[i].filter(function (id) {
+                return teacherMap[id] && teacherIdSet[id] && !isSelf(id, task.classId, task.subjectId);
+            });
+            if (pool.length) return bestOf(pool, load, isHighGradeClass(task.classId), loadPapers(task.classId));
+        }
+        var fallback = all.filter(function (id) {
+            return teacherMap[id] && teacherIdSet[id] && !isSelf(id, task.classId, task.subjectId);
+        });
+        return fallback.length ? bestOf(fallback, load, isHighGradeClass(task.classId), loadPapers(task.classId)) : '';
+    }
+    function addLoad(load, id, papers, high) {
+        if (!id) return;
+        var x = load[id] || (load[id] = { count: 0, papers: 0, high: 0 });
+        x.count++; x.papers += papers;
+        if (high) x.high = (x.high || 0) + 1;
+    }
+
+    $('#gm-auto').on('click', function () {
+        if (!term) { SJ.Utils.alert('请先在右上角选择当前学期', 'warning'); return; }
+        if (!state.exam) { SJ.Utils.alert('请先在上方选择考试类型', 'warning'); return; }
+        // 有「学科归类编排」方案时，严格按方案安排，不再自动补派
+        if (planStateKey !== (term + '|' + state.exam)) restorePlanDraft(term + '|' + state.exam);
+        if (planState.built.length && planStateKey === (term + '|' + state.exam)) {
+            var pres = computePlanAssignment();
+            if (pres.rows.length) {
+                var gap = planCoverageGap();
+                var runPlan = function () {
+                    writePlanRows(pres.rows);
+                    savePlanDraft();
+                    refreshAll();
+                    SJ.Utils.alert('已按「学科归类编排」安排「' + state.exam + '」：' + planState.built.length +
+                        ' 个批改组，共 ' + pres.rows.length + ' 条任务。' +
+                        (gap ? '\n注意：还有 ' + gap + ' 条班级-学科在「待归类」里，未生成任务。' : '') +
+                        (pres.issues.length ? '\n提示：' + pres.issues.slice(0, 3).join('；') +
+                            (pres.issues.length > 3 ? ' 等 ' + pres.issues.length + ' 项' : '') : ''),
+                        (pres.issues.length || gap) ? 'warning' : 'success');
+                };
+                var w = planWriteWarnings(pres.rows);
+                if (w.length) {
+                    SJ.Utils.confirm(w.join('。\n') + '。\n确定继续安排吗？', runPlan);
+                    return;
+                }
+                runPlan();
+                return;
+            }
+        }
+        var pairs = buildPairs();
+        if (!pairs.length) {
+            SJ.Utils.alert('当前学期没有可安排的学科，请先确认学科与课程设置', 'warning');
+            return;
+        }
+        var existing = tasks.filter(function (t) {
+            return t.examName === state.exam && !excludedSubjectIds[t.subjectId];
+        });
+        computeLoadBaseline();
+        var stubs = pairs.map(function (p) {
+            var cl = classMap[p.classId] || {};
+            return {
+                classId: p.classId,
+                subjectId: p.subjectId,
+                gradeId: cl.gradeId || '',
+                total: classStudentCount(p.classId)
+            };
+        }).filter(function (s) { return s.total > 0; });
+        stubs.sort(function (a, b) { return b.total - a.total; });
+
+        function run() {
+            var oldMap = {};
+            existing.forEach(function (t) { oldMap[t.classId + '|' + t.subjectId] = t; });
+
+            // 已分配的旧任务也计入工作量，避免重复安排时把高年级卷继续堆给同一批老师
+            var load = {};
+            existing.forEach(function (t) {
+                if (t.teacherId) addLoad(load, t.teacherId, taskLoadPapers(t), isHighGradeClass(t.classId));
+            });
+            var now = Date.now();
+            var result = [], assigned = 0;
+            stubs.forEach(function (s) {
+                var old = oldMap[s.classId + '|' + s.subjectId];
+                // v2 迁移：保留已有任务的状态、复核、抽检等
+                var t = {
+                    id: old && old.id ? old.id : SJ.Utils.genId('GT'),
+                    term: term,
+                    examName: state.exam,
+                    gradeId: s.gradeId,
+                    gradeName: gradeName(s.gradeId),
+                    classId: s.classId,
+                    className: className(s.classId),
+                    subjectId: s.subjectId,
+                    subjectName: subjectName(s.subjectId),
+                    langGroup: subjectLangGroup(s.subjectId),
+                    teacherId: old && old.teacherId ? old.teacherId : '',
+                    teacherName: old && old.teacherName ? old.teacherName : '',
+                    gradingMode: old && old.gradingMode ? old.gradingMode : 'whole',
+                    itemType: old && old.itemType ? old.itemType : '',
+                    total: s.total,
+                    progress: old && old.progress !== undefined ? old.progress : 0,
+                    done: old ? num(old.done) : 0,
+                    status: old ? migrateStatus(old) : STATUS_UNASSIGNED,
+                    startedAt: old && old.startedAt ? old.startedAt : '',
+                    submittedAt: old && old.submittedAt ? old.submittedAt : '',
+                    reviewResult: old && old.reviewResult ? old.reviewResult : '',
+                    reviewComment: old && old.reviewComment ? old.reviewComment : '',
+                    reviewedBy: old && old.reviewedBy ? old.reviewedBy : '',
+                    reviewedAt: old && old.reviewedAt ? old.reviewedAt : '',
+                    sampleChecked: old && old.sampleChecked ? old.sampleChecked : 0,
+                    sampleErrors: old && old.sampleErrors ? old.sampleErrors : 0,
+                    sampleDate: old && old.sampleDate ? old.sampleDate : '',
+                    sampledBy: old && old.sampledBy ? old.sampledBy : '',
+                    sampleNote: old && old.sampleNote ? old.sampleNote : '',
+                    createdAt: old && old.createdAt ? old.createdAt : now,
+                    updatedAt: now
+                };
+                // 只分配"未分配"的任务；已有批改教师的保持不变
+                if (!t.teacherId) {
+                    var pick = pickTeacher(t, load);
+                    if (pick) {
+                        t.teacherId = pick;
+                        t.teacherName = teacherName(pick);
+                        t.status = STATUS_PENDING;  // 新分配 → 待批改
+                        addLoad(load, pick, loadPapers(t.classId), isHighGradeClass(t.classId));
+                        assigned++;
+                    }
+                }
+                result.push(t);
+            });
+            // 本轮未参与安排的旧任务（不批改学科、非标准学科等）保留，避免静默丢记录
+            var handled = {};
+            result.forEach(function (t) { handled[t.classId + '|' + t.subjectId] = true; });
+            var all = (SJ.Dao.list(KEY) || []).filter(function (x) {
+                if (x.term !== term || x.examName !== state.exam) return true;
+                return !handled[x.classId + '|' + x.subjectId];
+            });
+            all = all.concat(result);
+            SJ.Dao.save(KEY, all);
+            reloadTasks();
+            fillTeacherFilter();
+            refreshAll();
+            var unassigned = result.length - assigned;
+            var gotTask = {};
+            result.forEach(function (t) { if (t.teacherId) gotTask[t.teacherId] = true; });
+            var idle = teachers.filter(function (t) { return !gotTask[t.id]; });
+            SJ.Utils.alert('「' + state.exam + '」安排完成：共 ' + result.length + ' 条任务，新分配 ' + assigned + ' 条' +
+                (unassigned ? '，待分配 ' + unassigned + ' 条（无可用教师）' : '') + '。\n' +
+                '已避开本人任教班级，高年级按 ' + HIGH_GRADE_WEIGHT + ' 倍工作量平衡。' +
+                (idle.length ? '\n未安排到任务的教师（' + idle.length + ' 人）：' + nameList(idle) : ''),
+                unassigned ? 'warning' : 'success');
+        }
+        function nameList(list, cap) {
+            cap = cap || 10;
+            var names = list.slice(0, cap).map(function (t) { return t.name || teacherName(t.id); });
+            return names.join('、') + (list.length > cap ? ' 等' + list.length + ' 人' : '');
+        }
+        run();
+    });
+
+    /* ==================== 学科归类编排 ==================== */
+    var planState = { pool: [], built: [] };
+    var planStateKey = '';
+    var PLAN_DRAFT_KEY = 'sj_grading_plan_draft';
+    // 编排草稿持久化：清除本考试或刷新页面后，合并分组与教师选择仍可恢复
+    function savePlanDraft() {
+        try {
+            localStorage.setItem(PLAN_DRAFT_KEY, JSON.stringify({
+                key: term + '|' + state.exam,
+                pool: planState.pool,
+                built: planState.built,
+                savedAt: Date.now()
+            }));
+        } catch (e) {}
+    }
+    function restorePlanDraft(pk) {
+        var d = null;
+        try { d = JSON.parse(localStorage.getItem(PLAN_DRAFT_KEY) || 'null'); } catch (e) {}
+        if (!d || d.key !== pk || !Array.isArray(d.built)) return false;
+        var built = d.built.filter(function (g) { return g && groupPairs(g).length; }).map(function (g) {
+            return {
+                pairs: groupPairs(g).filter(function (p) { return p && classMap[p.classId] && subjectMap[p.subjectId]; }),
+                teacherIds: (g.teacherIds || []).filter(function (id) { return !!teacherMap[id]; })
+            };
+        }).filter(function (g) { return g.pairs.length; });
+        built.forEach(function (g) {
+            resetGroupShape(g);
+        });
+        var pool = (d.pool || []).filter(function (p) { return p && classMap[p.classId] && subjectMap[p.subjectId]; });
+        // 编排之后新增的班级/学科补进「待归类」，避免一键安排静默漏掉
+        var covered = {};
+        built.forEach(function (g) { g.pairs.forEach(function (p) { covered[planPairKey(p)] = true; }); });
+        pool.forEach(function (p) { covered[planPairKey(p)] = true; });
+        buildPairs().forEach(function (p) {
+            if (classStudentCount(p.classId) <= 0) return;
+            if (covered[planPairKey(p)]) return;
+            covered[planPairKey(p)] = true;
+            pool.push({ classId: p.classId, subjectId: p.subjectId });
+        });
+        sortPlanPairs(pool);
+        sortBuiltGroups(built);
+        if (!built.length && !pool.length) return false;
+        planState = { pool: pool, built: built };
+        planStateKey = pk;
+        return true;
+    }
+
+    function planPairKey(p) { return p.classId + '|' + p.subjectId; }
+    // 批改组的学科/班级/任务对（兼容单学科旧结构）
+    function groupSubjectIds(g) {
+        if (g.subjectIds && g.subjectIds.length) return g.subjectIds;
+        return g.subjectId ? [g.subjectId] : [];
+    }
+    function groupSubjectLabel(g) {
+        return groupSubjectIds(g).map(subjectName).join('、');
+    }
+    function groupPairs(g) {
+        if (g.pairs && g.pairs.length) return g.pairs;
+        var out = [];
+        (g.classIds || []).forEach(function (cid) {
+            if (g.subjectId) out.push({ classId: cid, subjectId: g.subjectId });
+        });
+        return out;
+    }
+    function groupClassIds(g) {
+        var seen = {}, out = [];
+        groupPairs(g).forEach(function (p) {
+            if (!seen[p.classId]) { seen[p.classId] = true; out.push(p.classId); }
+        });
+        return out;
+    }
+    function planClassOrder(cid) {
+        var c = classMap[cid];
+        if (!c) return 9999;
+        var g = gradeOrder[c.gradeId];
+        return g === undefined ? 999 : g;
+    }
+    function classLabel(cid) {
+        var c = classMap[cid];
+        if (!c) return '（班级已删除）';
+        return (gradeName(c.gradeId) || '') + (c.name || '');
+    }
+    function sortPlanPairs(list) {
+        return list.sort(function (a, b) {
+            var sa = subjectRank(a.subjectId), sb = subjectRank(b.subjectId);
+            if (sa !== sb) return sa - sb;
+            var ga = planClassOrder(a.classId), gb = planClassOrder(b.classId);
+            if (ga !== gb) return ga - gb;
+            return String(className(a.classId)).localeCompare(String(className(b.classId)), 'zh', { numeric: true });
+        });
+    }
+    // 批改组显示顺序：中文类 → 数学类 → 缅英类 → 佤文类；同类内按学科标准顺序、年级、班级
+    var BUILT_CAT_ORDER = ['art', 'sci', 'myen', 'wa'];
+    function sortBuiltGroups(list) {
+        list.sort(function (a, b) {
+            var ca = BUILT_CAT_ORDER.indexOf(subjectCat(a.subjectId));
+            var cb = BUILT_CAT_ORDER.indexOf(subjectCat(b.subjectId));
+            if (ca !== cb) return ca - cb;
+            var ra = subjectRank(a.subjectId), rb = subjectRank(b.subjectId);
+            if (ra !== rb) return ra - rb;
+            var ga = planClassOrder((a.classIds || [])[0] || ''), gb = planClassOrder((b.classIds || [])[0] || '');
+            if (ga !== gb) return ga - gb;
+            return String(classLabel((a.classIds || [])[0] || '')).localeCompare(String(classLabel((b.classIds || [])[0] || '')), 'zh', { numeric: true });
+        });
+        return list;
+    }
+    function pairChipHtml(p) {
+        var n = classStudentCount(p.classId);
+        return '<span class="gm-chip">' +
+            esc(classLabel(p.classId)) + '<span class="gm-chip-tag">' + n + '份</span></span>';
+    }
+    function planSubjects() {
+        var seen = {};
+        function add(sid) {
+            if (sid && isStandardSubject(sid) && !excludedSubjectIds[sid]) seen[sid] = true;
+        }
+        planState.pool.forEach(function (p) { add(p.subjectId); });
+        planState.built.forEach(function (g) { groupSubjectIds(g).forEach(add); });
+        return Object.keys(seen).sort(function (a, b) { return subjectRank(a) - subjectRank(b); });
+    }
+
+    // 批改教师下拉面板状态
+    var planTddIdx = -1;
+
+    function groupTeacherLabel(g) {
+        var ids = g.teacherIds || [];
+        if (!ids.length) return '请选择批改教师';
+        if (ids.length === 1) return teacherName(ids[0]);
+        return teacherName(ids[0]) + ' 等' + ids.length + '人';
+    }
+
+    // 单学科默认教师：本学科任课老师 → 同科组 → 同语种
+    function subjectDefaultTeacherIds(sid) {
+        var m = {};
+        Object.keys(teachBySubject[sid] || {}).forEach(function (id) { m[id] = true; });
+        if (!Object.keys(m).length) {
+            Object.keys(teachByFamily[familyKey(sid)] || {}).forEach(function (id) { m[id] = true; });
+        }
+        if (!Object.keys(m).length) {
+            Object.keys(teachByLang[subjectLangGroup(sid)] || {}).forEach(function (id) { m[id] = true; });
+        }
+        return Object.keys(m);
+    }
+    // 教师与学科的匹配度：0=教本学科 1=同科组 2=同语种 3=无关
+    function subjectMatchRank(id, sid) {
+        if ((teachBySubject[sid] || {})[id]) return 0;
+        if ((teachByFamily[familyKey(sid)] || {})[id]) return 1;
+        if ((teachByLang[subjectLangGroup(sid)] || {})[id]) return 2;
+        return 3;
+    }
+    // 该教师在批改组内所属文种（用于开关互斥）
+    function teacherLangKey(id, g) {
+        var sids = groupSubjectIds(g);
+        var i;
+        for (i = 0; i < sids.length; i++) {
+            if ((teachBySubject[sids[i]] || {})[id]) return subjectLangGroup(sids[i]);
+        }
+        for (i = 0; i < sids.length; i++) {
+            if ((teachByFamily[familyKey(sids[i])] || {})[id]) return subjectLangGroup(sids[i]);
+        }
+        for (i = 0; i < sids.length; i++) {
+            if ((teachByLang[subjectLangGroup(sids[i])] || {})[id]) return subjectLangGroup(sids[i]);
+        }
+        return '';
+    }
+    // 批改组所属文种
+    function groupLang(g) {
+        var sids = groupSubjectIds(g);
+        return sids.length ? subjectLangGroup(sids[0]) : '';
+    }
+    // 同一老师只能在一种文种的组里参与：从其他文种的批改组中移除该老师
+    function detachTeacherOtherLangs(idx, tid) {
+        var g = planState.built[idx];
+        if (!g) return [];
+        var lg = groupLang(g);
+        var changed = [];
+        planState.built.forEach(function (gg, k) {
+            if (k === idx || !lg || !(gg.teacherIds || []).length) return;
+            if (groupLang(gg) === lg) return;
+            var p = gg.teacherIds.indexOf(tid);
+            if (p >= 0) {
+                gg.teacherIds.splice(p, 1);
+                changed.push(k);
+            }
+        });
+        return changed;
+    }
+    // 全局去重：同一老师只保留在一个文种组（先出现的组优先）
+    function dedupeTeachersByLang() {
+        var taken = {};
+        planState.built.forEach(function (g) {
+            var lg = groupLang(g);
+            if (!lg) return;
+            g.teacherIds = (g.teacherIds || []).filter(function (tid) {
+                // 只对「本组学科确属某文种」的老师做互斥；编排里手动加入的其他文种教师按配置保留
+                var own = teacherLangKey(tid, g);
+                if (!own) return true;
+                if (taken[tid] && taken[tid] !== own) return false;
+                taken[tid] = own;
+                return true;
+            });
+        });
+    }
+    function defaultGroupTeacherIds(g) {
+        var sids = groupSubjectIds(g);
+        if (!sids.length) return [];
+        // 默认只打开组内首个学科所属文种的老师，避免跨文种混选
+        var lg = subjectLangGroup(sids[0]);
+        var all = {};
+        sids.forEach(function (sid) {
+            if (subjectLangGroup(sid) !== lg) return;
+            subjectDefaultTeacherIds(sid).forEach(function (id) { all[id] = true; });
+        });
+        return Object.keys(all).filter(function (id) {
+            return !!teacherMap[id] && !!teacherIdSet[id];
+        });
+    }
+
+    function closeTeacherMenu() {
+        $('#gm-teacher-menu').removeClass('open');
+        $('#gm-plan-body .gm-tdd-btn').removeClass('open');
+        planTddIdx = -1;
+    }
+
+    // 下拉面板：列出全部教师，每人一个开关（默认关闭）；打开开关即安排该老师批改本组
+    function renderTeacherMenu(idx) {
+        var g = planState.built[idx];
+        if (!g) return;
+        var load = loadOf(scopeTasks()).byTeacher;
+        var relevant = {};
+        groupSubjectIds(g).forEach(function (sid) {
+            Object.keys(teachBySubject[sid] || {}).forEach(function (id) { relevant[id] = true; });
+            Object.keys(teachByFamily[familyKey(sid)] || {}).forEach(function (id) { relevant[id] = true; });
+            Object.keys(teachByLang[subjectLangGroup(sid)] || {}).forEach(function (id) { relevant[id] = true; });
+        });
+        var list = teachers.slice().sort(function (a, b) {
+            var ra = relevant[a.id] ? 0 : 1, rb = relevant[b.id] ? 0 : 1;
+            if (ra !== rb) return ra - rb;
+            return SJ.Utils.compareStaff(a, b);
+        });
+        var html = '<div class="gm-teacher-head">' + esc(groupSubjectLabel(g)) +
+            '批改组 · 本学科老师已自动打开；可增减，保存时按班级均分<br>' +
+            '<span class="text-muted">同一老师只能参与一个文种组，打开后其他文种组会自动关闭他</span></div>';
+        list.forEach(function (t, k) {
+            var on = (g.teacherIds || []).indexOf(t.id) >= 0;
+            var x = load[t.id];
+            var status = x ? x.count + '项·' + Math.round(x.papers) + '份' : '未安排';
+            html += '<div class="gm-teacher-row">' +
+                '<span class="gm-teacher-name" title="' + esc(t.name || '') + '">' + esc(t.name || '') + '</span>' +
+                '<span class="gm-teacher-status' + (x ? '' : ' off') + '">' + esc(status) + '</span>' +
+                '<div class="form-check form-switch gm-teacher-switch-wrap">' +
+                '  <input class="form-check-input gm-teacher-switch" type="checkbox" role="switch" id="gm_tdd_sw_' + k + '" data-tid="' + esc(t.id) + '"' +
+                    (on ? ' checked' : '') + '>' +
+                '  <label class="form-check-label gm-teacher-switch-text ' + (on ? 'on' : 'off') + '" for="gm_tdd_sw_' + k + '">' +
+                    (on ? '参与' : '不参与') + '</label>' +
+                '</div>' +
+            '</div>';
+        });
+        $('#gm-teacher-list').html(html);
+    }
+
+    function updateTddButton(idx) {
+        var g = planState.built[idx];
+        if (!g) return;
+        var $btn = $('#gm-plan-body .gm-tdd-btn[data-idx="' + idx + '"]');
+        $btn.text(groupTeacherLabel(g));
+        $btn.toggleClass('has', !!(g.teacherIds && g.teacherIds.length));
+    }
+
+    /* ==================== 学科并组（+ 按钮） ==================== */
+    var planSubjIdx = -1;
+    function ensureSubjectMenu() {
+        if (!$('#gm-subj-menu').length) {
+            $('body').append('<div class="gm-teacher-menu" id="gm-subj-menu">' +
+                '<div class="gm-subject-list" id="gm-subject-list"></div></div>');
+        }
+    }
+    function closeSubjectMenu() {
+        $('#gm-subj-menu').removeClass('open');
+        $('#gm-plan-body .gm-subj-add').removeClass('open');
+        planSubjIdx = -1;
+    }
+    function subjectPairsMap(excludeIdx) {
+        var map = {};
+        function add(p) {
+            (map[p.subjectId] = map[p.subjectId] || []).push({ classId: p.classId, subjectId: p.subjectId });
+        }
+        planState.pool.forEach(add);
+        planState.built.forEach(function (g, i) {
+            if (i === excludeIdx) return;
+            groupPairs(g).forEach(add);
+        });
+        return map;
+    }
+    function renderSubjectMenu(idx) {
+        var g = planState.built[idx];
+        if (!g) return;
+        var have = {};
+        groupSubjectIds(g).forEach(function (sid) { have[sid] = true; });
+        var map = subjectPairsMap(idx);
+        var sids = Object.keys(map).filter(function (sid) { return !have[sid]; })
+            .sort(function (a, b) { return subjectRank(a) - subjectRank(b); });
+        var primaryLg = g.subjectIds && g.subjectIds.length ? subjectLangGroup(g.subjectIds[0]) : '';
+        var html = '<div class="gm-teacher-head">选择要并入本组的学科</div>';
+        html += sids.length ? sids.map(function (sid) {
+            var diff = primaryLg && subjectLangGroup(sid) !== primaryLg;
+            return '<a href="javascript:;" class="gm-subj-item' + (diff ? ' disabled' : '') +
+                '" data-sid="' + esc(sid) + '"' + (diff ? ' title="不同文种，不能并入本组"' : '') + '>' +
+                esc(subjectName(sid)) + '<span>' + (diff ? '不同文种' : map[sid].length + ' 条') + '</span></a>';
+        }).join('') : '<div class="gm-teacher-head" style="border:0;margin:0;">没有其他学科可添加</div>';
+        $('#gm-subject-list').html(html);
+    }
+    function resetGroupShape(g) {
+        g.subjectIds = [];
+        g.classIds = [];
+        g.pairs.forEach(function (p) {
+            if (g.subjectIds.indexOf(p.subjectId) < 0) g.subjectIds.push(p.subjectId);
+            if (g.classIds.indexOf(p.classId) < 0) g.classIds.push(p.classId);
+        });
+        g.subjectIds.sort(function (a, b) { return subjectRank(a) - subjectRank(b); });
+        g.subjectId = g.subjectIds[0];
+    }
+    function addSubjectToGroup(idx, sid) {
+        var g = planState.built[idx];
+        if (!g) return;
+        if (g.subjectIds && g.subjectIds.length &&
+            subjectLangGroup(sid) !== subjectLangGroup(g.subjectIds[0])) {
+            SJ.Utils.alert('「' + subjectName(sid) + '」属于其他文种，不能与本组合并；不同文种的批改组请分开安排。', 'warning');
+            return;
+        }
+        var moving = [];
+        planState.pool = planState.pool.filter(function (p) {
+            if (p.subjectId !== sid) return true;
+            moving.push({ classId: p.classId, subjectId: p.subjectId });
+            return false;
+        });
+        planState.built.forEach(function (gg, k) {
+            if (k === idx || !groupPairs(gg).some(function (p) { return p.subjectId === sid; })) return;
+            gg.pairs = groupPairs(gg).filter(function (p) {
+                if (p.subjectId !== sid) return true;
+                moving.push({ classId: p.classId, subjectId: p.subjectId });
+                return false;
+            });
+            resetGroupShape(gg);
+            if (gg.pairs.length) {
+                // 学科被移走后，只教该学科的老师一并移出
+                var keep = {};
+                defaultGroupTeacherIds({ subjectIds: gg.subjectIds }).forEach(function (id) { keep[id] = true; });
+                var drop = {};
+                defaultGroupTeacherIds({ subjectIds: [sid] }).forEach(function (id) {
+                    if (!keep[id]) drop[id] = true;
+                });
+                gg.teacherIds = (gg.teacherIds || []).filter(function (id) { return !drop[id]; });
+            }
+        });
+        planState.built = planState.built.filter(function (gg) { return groupPairs(gg).length > 0; });
+        g.pairs = groupPairs(g).concat(moving);
+        g.pairs.sort(function (x, y) {
+            var sx = subjectRank(x.subjectId), sy = subjectRank(y.subjectId);
+            if (sx !== sy) return sx - sy;
+            var gx = planClassOrder(x.classId), gy = planClassOrder(y.classId);
+            if (gx !== gy) return gx - gy;
+            return String(className(x.classId)).localeCompare(String(className(y.classId)), 'zh', { numeric: true });
+        });
+        resetGroupShape(g);
+        if (!g.teacherIds) g.teacherIds = [];
+        defaultGroupTeacherIds({ subjectIds: [sid] }).forEach(function (id) {
+            if (g.teacherIds.indexOf(id) < 0) g.teacherIds.push(id);
+        });
+        closeSubjectMenu();
+        renderPlan();
+    }
+    // 从批改组中移除某个学科：该学科的班级任务退回「待归类班级」
+    function removeSubjectFromGroup(idx, sid) {
+        var g = planState.built[idx];
+        if (!g || groupSubjectIds(g).length <= 1) return;
+        var removed = [];
+        g.pairs = groupPairs(g).filter(function (p) {
+            if (p.subjectId !== sid) return true;
+            removed.push({ classId: p.classId, subjectId: p.subjectId });
+            return false;
+        });
+        resetGroupShape(g);
+        removed.forEach(function (p) { planState.pool.push(p); });
+        sortPlanPairs(planState.pool);
+        // 只教被移除学科的老师一并移出，仍教本组其他学科的老师保留
+        var keep = {};
+        defaultGroupTeacherIds({ subjectIds: g.subjectIds }).forEach(function (id) { keep[id] = true; });
+        var drop = {};
+        defaultGroupTeacherIds({ subjectIds: [sid] }).forEach(function (id) {
+            if (!keep[id]) drop[id] = true;
+        });
+        g.teacherIds = (g.teacherIds || []).filter(function (id) { return !drop[id]; });
+        if (!g.teacherIds.length) g.teacherIds = defaultGroupTeacherIds(g);
+        renderPlan();
+    }
+
+    // 面板挂到 body，避免被列容器裁切
+    function ensureTeacherMenu() {
+        if (!$('#gm-teacher-menu').length) {
+            $('body').append('<div class="gm-teacher-menu" id="gm-teacher-menu">' +
+                '<div class="gm-teacher-list" id="gm-teacher-list"></div></div>');
+        }
+    }
+
+    // 教师参与情况：按四大类显示（只列参与 2 类及以上的教师；该类尚未安排教师时提示「未安排」）
+    function teacherSummaryHtml() {
+        var CAT_DEFS = [['art', '文科类'], ['sci', '理科类'], ['myen', '缅文/英文类'], ['wa', '佤文类']];
+        var catTeachers = {}, catHasGroup = {}, catUnassigned = {};
+        planState.built.forEach(function (g) {
+            var gp = groupPairs(g);
+            var tids = (g.teacherIds || []).filter(function (tid) { return !!teacherMap[tid]; });
+            gp.forEach(function (p) {
+                var c = subjectCat(p.subjectId);
+                catHasGroup[c] = true;
+                if (!tids.length) { catUnassigned[c] = true; return; }
+                catTeachers[c] = catTeachers[c] || {};
+                tids.forEach(function (tid) { catTeachers[c][tid] = true; });
+            });
+        });
+        var catCount = {};
+        Object.keys(catTeachers).forEach(function (c) {
+            Object.keys(catTeachers[c]).forEach(function (tid) {
+                catCount[tid] = (catCount[tid] || 0) + 1;
+            });
+        });
+        var catLines = CAT_DEFS.map(function (c) {
+            if (!catHasGroup[c[0]]) return '';
+            var names = Object.keys(catTeachers[c[0]] || {}).filter(function (tid) {
+                return catCount[tid] > 1;
+            }).map(teacherName);
+            var tail = catUnassigned[c[0]] ? '<span class="text-muted">未安排</span>' : '';
+            if (!names.length) return tail ? '<div><b>' + c[1] + '</b>：' + tail + '</div>' : '';
+            return '<div><b>' + c[1] + '</b>：' + esc(names.join('、')) +
+                (tail ? '、' + tail : '') + '</div>';
+        }).filter(Boolean);
+        // 完全没有参与任何类的教师
+        var joined = {};
+        Object.keys(catTeachers).forEach(function (c) {
+            Object.keys(catTeachers[c]).forEach(function (tid) { joined[tid] = true; });
+        });
+        var idleNames = teachers.filter(function (t) {
+            return teacherIdSet[t.id] && !joined[t.id];
+        }).map(function (t) { return t.name || ''; }).filter(Boolean);
+        if (idleNames.length) {
+            catLines.push('<div><b>未参与</b>：<span class="text-muted">' + esc(idleNames.join('、')) + '</span></div>');
+        }
+        return catLines.length
+            ? '<div class="gm-zone gm-teacher-zone"><div style="font-size:.78rem;line-height:1.9;">' +
+              catLines.join('') + '</div></div>'
+            : '';
+    }
+    // 开关切换后实时刷新参与情况，不重建整块编排
+    function refreshTeacherSummary() {
+        var html = teacherSummaryHtml();
+        var $zone = $('#gm-plan-body .gm-teacher-zone');
+        if (!html) { $zone.remove(); return; }
+        if ($zone.length) $zone.replaceWith(html);
+        else $('#gm-plan-body .gm-plan').append(html);
+    }
+
+    function renderPlan() {
+        // 一位老师只在一个文种组里参与（已有安排回填时也生效）
+        dedupeTeachersByLang();
+        var subs = planSubjects();
+        var poolBy = {};
+        planState.pool.forEach(function (p) {
+            (poolBy[p.subjectId] = poolBy[p.subjectId] || []).push(p);
+        });
+        var poolHtml = subs.filter(function (sid) {
+            return poolBy[sid] && poolBy[sid].length;
+        }).map(function (sid) {
+            return '<div class="gm-pool-group"><b>' + esc(subjectName(sid)) + '</b><br>' +
+                poolBy[sid].map(pairChipHtml).join('') + '</div>';
+        }).join('');
+
+        var taskCount = 0;
+        var builtHtml = planState.built.map(function (g, i) {
+            var papers = 0;
+            var gp = groupPairs(g);
+            gp.forEach(function (p) { papers += classStudentCount(p.classId); });
+            taskCount += gp.length;
+            var sids = groupSubjectIds(g);
+            var tags = sids.map(function (sid) {
+                return '<span class="gm-subj-tag">' + esc(subjectName(sid)) +
+                    (sids.length > 1 ? '<button type="button" class="gm-subj-del" data-idx="' + i +
+                        '" data-sid="' + esc(sid) + '" title="从本组移除该学科">×</button>' : '') +
+                    '</span>';
+            }).join('');
+            return '<div class="gm-built-item">' +
+                '<span class="gm-subj-tags">' + tags +
+                    '<button type="button" class="gm-subj-add" data-idx="' + i + '" title="添加学科并组">+</button>' +
+                '</span>' +
+                '<span>' + esc(groupClassIds(g).map(classLabel).join('、')) + ' · ' + papers + ' 份</span>' +
+                '<button type="button" class="gm-tdd-btn' + (g.teacherIds && g.teacherIds.length ? ' has' : '') + '" data-idx="' + i + '">' +
+                    esc(groupTeacherLabel(g)) + '</button>' +
+                '<a href="javascript:;" class="gm-built-del" data-idx="' + i + '">撤回</a>' +
+            '</div>';
+        }).join('');
+
+        var summaryHtml = teacherSummaryHtml();
+
+        var html =
+            '<div class="gm-plan">' +
+            '  <div class="gm-zone gm-pool-zone">' +
+            '    <div class="gm-zone-title">待归类班级<span class="gm-zone-hint">共 ' + planState.pool.length + ' 条</span></div>' +
+            (poolHtml || '<span class="gm-zone-empty">全部班级已归类</span>') +
+            '  </div>' +
+            '  <div class="gm-zone gm-built-zone">' +
+            '    <div class="gm-zone-title gm-built-head">批改组' +
+            '      <span class="gm-zone-hint">共 ' + planState.built.length + ' 组 · ' + taskCount + ' 条任务</span>' +
+            '      <button class="btn btn-outline-success btn-sm" id="gm-plan-merge" type="button" title="一键把待归类班级按学科成组，并把语文、语言、拼音等同科类学科合并为一组">同科类合并</button>' +
+            '    </div>' +
+            (builtHtml || '<span class="gm-zone-empty">暂无批改组</span>') +
+            '  </div>' +
+            summaryHtml +
+            '</div>';
+        closeTeacherMenu();
+        closeSubjectMenu();
+        $('#gm-plan-body').html(html);
+        savePlanDraft();
+    }
+
+    // 同科类合并：一键把待归类班级按学科成组，并把语文/语言/拼音等同科类学科合并为一组
+    function mergeBuiltGroups() {
+        var allPairs = [];
+        planState.pool.forEach(function (p) { allPairs.push({ classId: p.classId, subjectId: p.subjectId }); });
+        planState.built.forEach(function (g) {
+            groupPairs(g).forEach(function (p) { allPairs.push({ classId: p.classId, subjectId: p.subjectId }); });
+        });
+        if (!allPairs.length) {
+            SJ.Utils.alert('暂无可分组的班级任务', 'warning');
+            return;
+        }
+        // 记录已手动选好的教师，合并后按学科保留，避免再次合并把安排清空
+        var prevTeachers = {};
+        planState.built.forEach(function (g) {
+            groupSubjectIds(g).forEach(function (sid) {
+                (g.teacherIds || []).forEach(function (tid) {
+                    (prevTeachers[sid] = prevTeachers[sid] || {})[tid] = true;
+                });
+            });
+        });
+        var buckets = {}, order = [];
+        function bucket(key) {
+            if (!buckets[key]) {
+                buckets[key] = { pairs: [], pairSeen: {}, subjectIds: [] };
+                order.push(key);
+            }
+            return buckets[key];
+        }
+        allPairs.forEach(function (p) {
+            var b = bucket(familyKey(p.subjectId));
+            var k = planPairKey(p);
+            if (b.pairSeen[k]) return;
+            b.pairSeen[k] = true;
+            b.pairs.push({ classId: p.classId, subjectId: p.subjectId });
+            if (b.subjectIds.indexOf(p.subjectId) < 0) b.subjectIds.push(p.subjectId);
+        });
+        var out = [];
+        order.forEach(function (key) {
+            var b = buckets[key];
+            if (!b.pairs.length) return;
+            b.subjectIds.sort(function (a, c) { return subjectRank(a) - subjectRank(c); });
+            b.pairs.sort(function (x, y) {
+                var sx = subjectRank(x.subjectId), sy = subjectRank(y.subjectId);
+                if (sx !== sy) return sx - sy;
+                var gx = planClassOrder(x.classId), gy = planClassOrder(y.classId);
+                if (gx !== gy) return gx - gy;
+                return String(className(x.classId)).localeCompare(String(className(y.classId)), 'zh', { numeric: true });
+            });
+            var classIds = [];
+            b.pairs.forEach(function (p) { if (classIds.indexOf(p.classId) < 0) classIds.push(p.classId); });
+            var group = {
+                subjectId: b.subjectIds[0], subjectIds: b.subjectIds,
+                pairs: b.pairs, classIds: classIds, teacherIds: []
+            };
+            var prev = {}, hasPrev = false;
+            b.subjectIds.forEach(function (sid) {
+                Object.keys(prevTeachers[sid] || {}).forEach(function (id) { prev[id] = true; hasPrev = true; });
+            });
+            group.teacherIds = hasPrev
+                ? Object.keys(prev).filter(function (id) { return !!teacherMap[id]; })
+                : defaultGroupTeacherIds(group);
+            out.push(group);
+        });
+        // 合并结果按科类顺序输出：中文类 → 数学类 → 缅英类 → 佤文类
+        sortBuiltGroups(out);
+        planState.built = out;
+        planState.pool = [];
+        renderPlan();
+    }
+
+    function withdrawPlanGroup(idx) {
+        var g = planState.built[idx];
+        if (!g) return;
+        groupPairs(g).forEach(function (p) {
+            planState.pool.push({ classId: p.classId, subjectId: p.subjectId });
+        });
+        planState.built.splice(idx, 1);
+        sortPlanPairs(planState.pool);
+        renderPlan();
+    }
+
+    function buildPlanData() {
+        planState = { pool: [], built: [] };
+        planStateKey = term + '|' + state.exam;
+        var pairs = buildPairs().slice();
+        var seen = {};
+        pairs.forEach(function (p) { seen[planPairKey(p)] = true; });
+
+        var examTasks = tasks.filter(function (t) { return t.term === term && t.examName === state.exam; });
+        var taskMap = {};
+        examTasks.forEach(function (t) {
+            if (!t.classId || !t.subjectId || !classMap[t.classId]) return;
+            if (excludedSubjectIds[t.subjectId] || !isStandardSubject(t.subjectId)) return;
+            taskMap[planPairKey(t)] = t;
+            if (!seen[planPairKey(t)]) {
+                seen[planPairKey(t)] = true;
+                pairs.push({ classId: t.classId, subjectId: t.subjectId });
+            }
+        });
+
+        var builtMap = {}, order = [];
+        pairs.forEach(function (p) {
+            var t = taskMap[planPairKey(p)];
+            if (t && t.teacherId) {
+                // 按科类重建批改组：同科类学科与多位老师合并到一组，避免重开后组被打散
+                var gk = familyKey(p.subjectId);
+                if (!builtMap[gk]) {
+                    builtMap[gk] = { subjectId: p.subjectId, subjectIds: [], teacherIds: [], classIds: [], pairs: [] };
+                    order.push(gk);
+                }
+                var bg = builtMap[gk];
+                if (bg.subjectIds.indexOf(p.subjectId) < 0) bg.subjectIds.push(p.subjectId);
+                if (bg.teacherIds.indexOf(t.teacherId) < 0) bg.teacherIds.push(t.teacherId);
+                if (bg.classIds.indexOf(p.classId) < 0) bg.classIds.push(p.classId);
+                bg.pairs.push({ classId: p.classId, subjectId: p.subjectId });
+            } else if (t || classStudentCount(p.classId) > 0) {
+                planState.pool.push(p);
+            }
+        });
+        planState.built = order.map(function (k) { return builtMap[k]; });
+        planState.built.forEach(function (g) {
+            g.subjectIds.sort(function (a, b) { return subjectRank(a) - subjectRank(b); });
+            g.subjectId = g.subjectIds[0];
+            g.pairs.sort(function (x, y) {
+                var sx = subjectRank(x.subjectId), sy = subjectRank(y.subjectId);
+                if (sx !== sy) return sx - sy;
+                var gx = planClassOrder(x.classId), gy = planClassOrder(y.classId);
+                if (gx !== gy) return gx - gy;
+                return String(className(x.classId)).localeCompare(String(className(y.classId)), 'zh', { numeric: true });
+            });
+        });
+        planState.built.forEach(function (g) {
+            g.classIds.sort(function (a, b) {
+                var ga = planClassOrder(a), gb = planClassOrder(b);
+                if (ga !== gb) return ga - gb;
+                return String(className(a)).localeCompare(String(className(b)), 'zh', { numeric: true });
+            });
+        });
+        sortBuiltGroups(planState.built);
+        sortPlanPairs(planState.pool);
+    }
+
+    function openPlanModal() {
+        if (!term) { SJ.Utils.alert('请先在右上角选择当前学期', 'warning'); return; }
+        if (!state.exam) { SJ.Utils.alert('请先在上方选择考试类型', 'warning'); return; }
+        // 同一学期+考试已编排过则直接沿用，避免「清除本考试」后重新打开时把合并分组重置
+        var pk = term + '|' + state.exam;
+        if (planStateKey !== pk || (!planState.built.length && !planState.pool.length)) {
+            buildPlanData();
+            restorePlanDraft(pk);
+        }
+        renderPlan();
+        // 明确当前编排所属考试，避免切换考试后误改另一场考试
+        $('#gmPlanModal .modal-title').text('学科归类编排 · ' + SJ.Utils.termLabel(term) + ' · ' + state.exam);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmPlanModal')).show();
+    }
+
+    function newGradingTask(classId, subjectId, teacherId, now) {
+        var cl = classMap[classId] || {};
+        return {
+            id: SJ.Utils.genId('GT'),
+            term: term,
+            examName: state.exam,
+            gradeId: cl.gradeId || '',
+            gradeName: gradeName(cl.gradeId),
+            classId: classId,
+            className: className(classId),
+            subjectId: subjectId,
+            subjectName: subjectName(subjectId),
+            langGroup: subjectLangGroup(subjectId),
+            teacherId: teacherId,
+            teacherName: teacherName(teacherId),
+            gradingMode: 'whole',
+            itemType: '',
+            total: classStudentCount(classId),
+            progress: 0,
+            done: 0,
+            status: STATUS_PENDING,
+            startedAt: '', submittedAt: '',
+            reviewResult: '', reviewComment: '', reviewedBy: '', reviewedAt: '',
+            sampleChecked: 0, sampleErrors: 0, sampleDate: '', sampledBy: '', sampleNote: '',
+            createdAt: now, updatedAt: now
+        };
+    }
+
+    // 计算分配结果（预览与保存共用同一套规则）
+    function computePlanAssignment() {
+        computeLoadBaseline();
+        var rows = [], issues = [];
+        var planKeys = {};
+        planState.built.forEach(function (g) {
+            groupPairs(g).forEach(function (p) { planKeys[p.classId + '|' + p.subjectId] = true; });
+        });
+        // 先统计已有工作量（排除本次将被改派的班级-学科），让“原有+本次”的总量更接近
+        var work = {}, count = {}, high = {};
+        scopeTasks().forEach(function (t) {
+            if (!t.teacherId) return;
+            if (planKeys[t.classId + '|' + t.subjectId]) return;
+            work[t.teacherId] = (work[t.teacherId] || 0) + taskLoadPapers(t);
+            count[t.teacherId] = (count[t.teacherId] || 0) + 1;
+            if (isHighGradeClass(t.classId)) high[t.teacherId] = (high[t.teacherId] || 0) + 1;
+        });
+        planState.built.forEach(function (g) {
+            var ids = (g.teacherIds || []).filter(function (id) { return !!teacherMap[id]; });
+            if (!ids.length) {
+                issues.push('「' + groupSubjectLabel(g) + '」批改组没有可用的批改教师');
+                return;
+            }
+            ids.forEach(function (id) {
+                if (work[id] === undefined) { work[id] = 0; count[id] = 0; }
+                if (high[id] === undefined) high[id] = 0;
+            });
+            // 与独立版一致：先分人数多的班级，再分小班，避免末端堆给同一人
+            var gp = groupPairs(g).slice().sort(function (a, b) {
+                return classStudentCount(b.classId) - classStudentCount(a.classId);
+            });
+            gp.forEach(function (p) {
+                var cid = p.classId, sid = p.subjectId;
+                // 以编排里开启的教师为准：勾选即参与，不再按学科/文种二次过滤
+                var cands = ids.filter(function (id) { return !isSelf(id, cid, sid); });
+                if (!cands.length) {
+                    issues.push('「' + groupSubjectLabel(g) + '」' + classLabel(cid) +
+                        (subjectName(sid) ? '·' + subjectName(sid) : '') +
+                        ' 所选教师均任教本班该学科，请在「学科归类编排」中为这一组增加批改教师');
+                    return;
+                }
+                // 与独立版一致：总量差距超过一个任务量先保总量；接近时优先给「已接高年级最少」
+                var highGrade = isHighGradeClass(cid);
+                var papers = loadPapers(cid);
+                cands.sort(function (a, b) {
+                    var dp = work[a] - work[b];
+                    if (Math.abs(dp) > papers) return dp;
+                    if (highGrade && (high[a] || 0) !== (high[b] || 0)) return (high[a] || 0) - (high[b] || 0);
+                    if (dp) return dp;
+                    if (count[a] !== count[b]) return count[a] - count[b];
+                    var ra = subjectMatchRank(a, sid), rb = subjectMatchRank(b, sid);
+                    if (ra !== rb) return ra - rb;
+                    return ids.indexOf(a) - ids.indexOf(b);
+                });
+                var pick = cands[0];
+                work[pick] += papers;
+                count[pick]++;
+                if (highGrade) high[pick] = (high[pick] || 0) + 1;
+                rows.push({ classId: cid, subjectId: sid, teacherId: pick });
+            });
+        });
+        return { rows: rows, issues: issues };
+    }
+
+    // 年级组分配预览：按年级 → 班级 → 学科列出批改教师
+    function showPlanPreview() {
+        if (!planState.built.length) {
+            SJ.Utils.alert('还没有批改组，请先点「同科类合并」', 'warning');
+            return;
+        }
+        planState.built.forEach(function (g) {
+            if (!(g.teacherIds || []).length) g.teacherIds = defaultGroupTeacherIds(g);
+        });
+        dedupeTeachersByLang();
+        renderPlan();
+        var res = computePlanAssignment();
+        var byGrade = {}, teacherCnt = {};
+        res.rows.forEach(function (r) {
+            var c = classMap[r.classId];
+            var gid = c ? c.gradeId : '__none';
+            (byGrade[gid] = byGrade[gid] || []).push(r);
+            teacherCnt[r.teacherId] = (teacherCnt[r.teacherId] || 0) + 1;
+        });
+        var html = '<div class="gm-preview-sum">' + planState.built.length + ' 个批改组 · ' +
+            res.rows.length + ' 条任务 · ' + Object.keys(teacherCnt).length + ' 位批改教师' +
+            (res.issues.length ? ' · <span class="num-negative">' + res.issues.length + ' 处待处理</span>' : '') +
+            (planCoverageGap() ? ' · <span class="num-negative">' + planCoverageGap() + ' 条待归类未安排</span>' : '') +
+            '</div>';
+        if (res.issues.length) {
+            html += '<div class="gm-preview-issue">' + res.issues.slice(0, 6).map(esc).join('<br>') +
+                (res.issues.length > 6 ? '<br>…' : '') + '</div>';
+        }
+        Object.keys(byGrade).sort(function (a, b) {
+            var ga = gradeOrder[a], gb = gradeOrder[b];
+            ga = ga === undefined ? 999 : ga;
+            gb = gb === undefined ? 999 : gb;
+            return ga - gb;
+        }).forEach(function (gid) {
+            var rows = byGrade[gid].slice().sort(function (x, y) {
+                var gx = planClassOrder(x.classId), gy = planClassOrder(y.classId);
+                if (gx !== gy) return gx - gy;
+                var cx = String(className(x.classId)).localeCompare(String(className(y.classId)), 'zh', { numeric: true });
+                if (cx !== 0) return cx;
+                return subjectRank(x.subjectId) - subjectRank(y.subjectId);
+            });
+            html += '<div class="gm-preview-grade">' +
+                esc(gid === '__none' ? '未分年级' : (gradeName(gid) || '未知年级')) +
+                '<span>' + rows.length + ' 条</span></div>' +
+                '<table><thead><tr><th>班级</th><th>学科</th><th>批改教师</th><th>试卷数</th></tr></thead><tbody>' +
+                rows.map(function (r) {
+                    return '<tr><td>' + esc(classLabel(r.classId)) + '</td><td>' + esc(subjectName(r.subjectId)) +
+                        '</td><td>' + esc(teacherName(r.teacherId)) + '</td><td>' +
+                        classStudentCount(r.classId) + '</td></tr>';
+                }).join('') + '</tbody></table>';
+        });
+        if (!res.rows.length) html += '<div class="gm-preview-sum">暂无可显示的分配结果</div>';
+        $('#gm-preview-body').html(html);
+        $('#gmPlanPreview').addClass('open');
+    }
+
+    // 把编排结果写入批改任务（编排应用与一键安排共用）
+    function writePlanRows(plan) {
+        var all = SJ.Dao.list(KEY) || [];
+        var idx = {};
+        all.forEach(function (x, k) {
+            if (x.term === term && x.examName === state.exam) idx[planPairKey(x)] = k;
+        });
+        var now = Date.now();
+        var created = 0, updated = 0;
+        plan.forEach(function (p) {
+            var key = p.classId + '|' + p.subjectId;
+            if (idx[key] !== undefined) {
+                var t = all[idx[key]];
+                if (t.teacherId !== p.teacherId) {
+                    updated++;
+                    // 换人后重新开始：清掉原批改进度与复核结果，避免挂到新教师名下
+                    t.teacherId = p.teacherId;
+                    t.teacherName = teacherName(p.teacherId);
+                    t.status = STATUS_PENDING;
+                    t.progress = 0;
+                    t.done = 0;
+                    t.startedAt = '';
+                    t.submittedAt = '';
+                    t.reviewResult = '';
+                    t.reviewComment = '';
+                    t.reviewedBy = '';
+                    t.reviewedAt = '';
+                    t.updatedAt = now;
+                }
+            } else {
+                all.push(newGradingTask(p.classId, p.subjectId, p.teacherId, now));
+                created++;
+            }
+        });
+        SJ.Dao.save(KEY, all);
+        reloadTasks();
+        fillTeacherFilter();
+        return { created: created, updated: updated };
+    }
+
+    // 未被任何批改组覆盖的班级-学科（有学生、需批改但还在「待归类」里）
+    function planCoverageGap() {
+        var covered = {};
+        planState.built.forEach(function (g) {
+            groupPairs(g).forEach(function (p) { covered[planPairKey(p)] = true; });
+        });
+        var gap = 0;
+        buildPairs().forEach(function (p) {
+            if (classStudentCount(p.classId) <= 0) return;
+            if (!covered[planPairKey(p)]) gap++;
+        });
+        return gap;
+    }
+    // 本次保存会改派多少条已进入流程的任务
+    function planWriteImpact(plan) {
+        var byKey = {};
+        (SJ.Dao.list(KEY) || []).forEach(function (x) {
+            if (x.term === term && x.examName === state.exam) byKey[planPairKey(x)] = x;
+        });
+        var impact = { total: 0, pending: 0, progress: 0, review: 0, done: 0 };
+        plan.forEach(function (p) {
+            var t = byKey[p.classId + '|' + p.subjectId];
+            if (!t || !t.status || t.status === STATUS_UNASSIGNED) return;
+            if (t.teacherId === p.teacherId) return;
+            impact.total++;
+            if (t.status === STATUS_DONE) impact.done++;
+            else if (t.status === STATUS_REVIEW) impact.review++;
+            else if (t.status === STATUS_IN_PROGRESS) impact.progress++;
+            else impact.pending++;
+        });
+        return impact;
+    }
+    function planWriteWarnings(plan) {
+        var gap = planCoverageGap();
+        var impact = planWriteImpact(plan);
+        var msgs = [];
+        if (gap) msgs.push('还有 ' + gap + ' 条班级-学科在「待归类」里，保存后不会生成任务');
+        if (impact.total) {
+            var done = [];
+            if (impact.done) done.push('已完成 ' + impact.done);
+            if (impact.review) done.push('待复核 ' + impact.review);
+            if (impact.progress) done.push('批改中 ' + impact.progress);
+            if (impact.pending) done.push('待批改 ' + impact.pending);
+            msgs.push('本次会改派 ' + impact.total + ' 条已进入流程的任务（' + done.join('、') +
+                '），改派后将重新回到"待批改"，原进度和复核结果会清空');
+        }
+        return msgs;
+    }
+
+    function applyPlan() {
+        if (!planState.built.length) {
+            SJ.Utils.alert('还没有批改组，请先点「同科类合并」', 'warning');
+            return;
+        }
+        // 未手动选择的批改组：自动采用同学科老师参与
+        planState.built.forEach(function (g) {
+            if (!(g.teacherIds || []).length) g.teacherIds = defaultGroupTeacherIds(g);
+        });
+        // 同一老师只能参与一种文种，避免跨文种重复参与
+        dedupeTeachersByLang();
+        var noTeacher = planState.built.filter(function (g) { return !(g.teacherIds || []).length; });
+        if (noTeacher.length) {
+            SJ.Utils.alert('还有 ' + noTeacher.length + ' 个批改组未选择批改教师', 'warning');
+            return;
+        }
+        // 组内班级（学科）按顺序均分给同组教师（自动避开任教本班的老师）
+        var res = computePlanAssignment();
+        if (res.issues.length) {
+            SJ.Utils.alert(res.issues[0] + (res.issues.length > 1 ? ' 等 ' + res.issues.length + ' 处问题' : ''), 'warning');
+            return;
+        }
+        var w = planWriteWarnings(res.rows);
+        if (w.length) {
+            SJ.Utils.confirm(w.join('。\n') + '。\n确定继续保存吗？', function () { doApplyPlan(res.rows); });
+            return;
+        }
+        doApplyPlan(res.rows);
+    }
+    function doApplyPlan(plan) {
+        var wr = writePlanRows(plan);
+        savePlanDraft();
+        refreshAll();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmPlanModal')).hide();
+        SJ.Utils.alert('学科归类安排已保存：共 ' + planState.built.length + ' 个批改组，新增 ' + wr.created +
+            ' 条任务，更新 ' + wr.updated + ' 条任务的批改教师', 'success');
+    }
+
+    $('#gm-plan').on('click', openPlanModal);
+    $('#gm-plan-confirm').on('click', applyPlan);
+    $('#gm-plan-preview').on('click', showPlanPreview);
+    $('#gm-preview-close, #gm-preview-x').on('click', function () {
+        $('#gmPlanPreview').removeClass('open');
+    });
+    $('#gmPlanPreview').on('click', function (e) {
+        if (e.target === this) $(this).removeClass('open');
+    });
+    $('#gm-plan-reset').on('click', function () {
+        SJ.Utils.confirm('重置本次编排？未保存的分组调整会丢弃，已保存的批改任务不受影响。', function () {
+            try { localStorage.removeItem(PLAN_DRAFT_KEY); } catch (e) {}
+            buildPlanData();
+            renderPlan();
+        });
+    });
+    $('#gm-plan-body').on('click', '#gm-plan-merge', mergeBuiltGroups);
+    $('#gm-plan-body').on('click', '.gm-subj-add', function (e) {
+        e.stopPropagation();
+        ensureSubjectMenu();
+        var idx = parseInt($(this).attr('data-idx'), 10);
+        if ($('#gm-subj-menu').hasClass('open') && planSubjIdx === idx) {
+            closeSubjectMenu();
+            return;
+        }
+        closeTeacherMenu();
+        planSubjIdx = idx;
+        renderSubjectMenu(idx);
+        var w = 220;
+        var r = this.getBoundingClientRect();
+        var left = r.left;
+        if (left + w > window.innerWidth - 8) left = Math.max(8, r.right - w);
+        $('#gm-subj-menu').css({ width: w + 'px', left: left + 'px', top: (r.bottom + 4) + 'px' }).addClass('open');
+    });
+    $('#gm-plan-body').on('click', '.gm-subj-del', function (e) {
+        e.stopPropagation();
+        removeSubjectFromGroup(parseInt($(this).attr('data-idx'), 10), String($(this).attr('data-sid') || ''));
+    });
+    $(document).on('click', '#gm-subject-list .gm-subj-item', function () {
+        if (planSubjIdx < 0 || $(this).hasClass('disabled')) return;
+        addSubjectToGroup(planSubjIdx, String($(this).attr('data-sid') || ''));
+    });
+    // 批改教师下拉：展开面板（全体教师 + 参与开关）
+    $('#gm-plan-body').on('click', '.gm-tdd-btn', function (e) {
+        e.stopPropagation();
+        ensureTeacherMenu();
+        closeSubjectMenu();
+        var idx = parseInt($(this).attr('data-idx'), 10);
+        if ($('#gm-teacher-menu').hasClass('open') && planTddIdx === idx) {
+            closeTeacherMenu();
+            return;
+        }
+        planTddIdx = idx;
+        var g = planState.built[idx];
+        // 该组还没有安排时，同学科老师自动打开参与
+        if (g && !(g.teacherIds || []).length) {
+            g.teacherIds = defaultGroupTeacherIds(g);
+            dedupeTeachersByLang();
+            planState.built.forEach(function (_, k) { updateTddButton(k); });
+            refreshTeacherSummary();
+        }
+        renderTeacherMenu(idx);
+        var w = 340;
+        var r = this.getBoundingClientRect();
+        var left = r.left;
+        if (left + w > window.innerWidth - 8) left = Math.max(8, r.right - w);
+        $('#gm-teacher-menu').css({ width: w + 'px', left: left + 'px', top: (r.bottom + 4) + 'px' }).addClass('open');
+        $(this).addClass('open');
+    });
+    // 开关：打开 = 该老师参与本组批改；可多位同科老师共同批改，保存时按班级均分
+    $(document).on('change', '#gm-teacher-list .gm-teacher-switch', function () {
+        if ($(this).prop('disabled')) return;
+        var g = planState.built[planTddIdx];
+        if (!g) return;
+        if (!g.teacherIds) g.teacherIds = [];
+        var tid = String($(this).attr('data-tid') || '');
+        var i = g.teacherIds.indexOf(tid);
+        if ($(this).prop('checked')) {
+            // 文种互斥：打开某文种老师时，自动关闭其他文种已打开的老师
+            var lg = teacherLangKey(tid, g);
+            if (lg) {
+                g.teacherIds = g.teacherIds.filter(function (other) {
+                    if (other === tid) return true;
+                    var olg = teacherLangKey(other, g);
+                    return !olg || olg === lg;
+                });
+            }
+            if (g.teacherIds.indexOf(tid) < 0) g.teacherIds.push(tid);
+            // 同一老师只能参与一种文种：从其他文种的组里自动关闭
+            var changed = detachTeacherOtherLangs(planTddIdx, tid);
+            changed.forEach(function (k) { updateTddButton(k); });
+        } else if (i >= 0) {
+            g.teacherIds.splice(i, 1);
+        }
+        var st = $('#gm-teacher-list').scrollTop();
+        renderTeacherMenu(planTddIdx);
+        $('#gm-teacher-list').scrollTop(st);
+        updateTddButton(planTddIdx);
+        refreshTeacherSummary();
+        // 开关改动立即写入编排草稿，避免刷新/重开后「一键安排」仍用旧名单
+        savePlanDraft();
+    });
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('#gm-teacher-menu').length && !$(e.target).closest('.gm-tdd-btn').length) {
+            closeTeacherMenu();
+        }
+        if (!$(e.target).closest('#gm-subj-menu').length && !$(e.target).closest('.gm-subj-add').length) {
+            closeSubjectMenu();
+        }
+    });
+    $(window).on('resize', function () { closeTeacherMenu(); closeSubjectMenu(); });
+    // 弹窗/页面滚动时收起浮层，避免下拉面板与按钮错位
+    document.addEventListener('scroll', function (e) {
+        // 没有浮层是打开的就不做任何 DOM 查询，避免滚动时每帧跑 jQuery closest
+        if (!document.querySelector('#gm-teacher-menu, #gm-subj-menu')) return;
+        if ($(e.target).closest && $(e.target).closest('#gm-teacher-menu, #gm-subj-menu').length) return;
+        closeTeacherMenu();
+        closeSubjectMenu();
+    }, { capture: true, passive: true });
+    document.getElementById('gmPlanModal').addEventListener('hidden.bs.modal', function () {
+        closeTeacherMenu();
+        closeSubjectMenu();
+        $('#gmPlanPreview').removeClass('open');
+    });
+    $('#gm-plan-body').on('click', '.gm-built-del', function () {
+        withdrawPlanGroup(parseInt($(this).attr('data-idx'), 10));
+    });
+
+    /* ==================== 单条改人 ==================== */
+    $('#gmBody').on('change', 'select[data-id]', function () {
+        var id = String($(this).attr('data-id') || '');
+        var t = null;
+        for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) { t = tasks[i]; break; }
+        if (!t) return;
+        var newId = $(this).val() || '';
+        if (newId && isSelf(newId, t.classId, t.subjectId)) {
+            SJ.Utils.alert('「' + teacherName(newId) + '」任教本班本学科，按阅卷回避要求不能批改本人任教班级的试卷。', 'warning');
+            $(this).val(t.teacherId || '');
+            return;
+        }
+        var oldId = t.teacherId || '';
+        if (newId === oldId) return;
+        var needReset = !!oldId && t.status && t.status !== STATUS_UNASSIGNED && t.status !== STATUS_PENDING;
+        t.teacherId = newId;
+        t.teacherName = teacherName(t.teacherId);
+        if (newId) {
+            // 分配/更换教师后从"待批改"重新开始，避免原批改进度、复核结果挂到新教师名下
+            t.status = STATUS_PENDING;
+            t.progress = 0;
+            t.done = 0;
+            t.startedAt = '';
+            t.submittedAt = '';
+            t.reviewResult = '';
+            t.reviewComment = '';
+            t.reviewedBy = '';
+            t.reviewedAt = '';
+        } else {
+            // 移除教师 → 回到"待分配"
+            t.status = STATUS_UNASSIGNED;
+            t.progress = 0;
+            t.done = 0;
+            t.startedAt = '';
+            t.submittedAt = '';
+            t.reviewResult = '';
+            t.reviewComment = '';
+            t.reviewedBy = '';
+            t.reviewedAt = '';
+        }
+        t.updatedAt = Date.now();
+        persistTask(t);
+        refreshAll();
+        if (needReset) SJ.Utils.alert('已更换批改教师，该任务重新回到"待批改"', 'info');
+    });
+
+    /* ==================== 操作按钮：开始批改 / 提交复核 / 复核通过 / 复核打回 / 抽检 / 删除 / 撤回 ==================== */
+    var submitTaskId = '';
+    var reviewTaskId = '';
+
+    function openSubmitModal(task, mode) {
+        submitTaskId = task.id;
+        var total = taskPapers(task);
+        $('#gm-sub-title').text(mode === 'submit' ? '📤 提交复核申请' : '📝 开始批改');
+        $('#gm-sub-info').html(
+            '年级班级：<b>' + esc(task.gradeName || gradeName(task.gradeId)) + ' ' + esc(task.className || className(task.classId)) + '</b>' +
+            ' · 学科：<b>' + esc(task.subjectName || subjectName(task.subjectId)) + '</b><br>' +
+            '批改教师：<b>' + esc(task.teacherName || '—') + '</b>' +
+            ' · 当前状态：' + statusBadge(task.status) +
+            ' · 试卷总份数：<b>' + total + '</b>'
+        );
+        $('#gm-sub-note').val(task.submitNote || '');
+        // 「开始批改」仅待批改状态可见；「提交复核」待批改/批改中均可
+        $('#gm-sub-start').toggle(task.status === STATUS_PENDING).text('开始批改');
+        $('#gm-sub-review').toggle(task.status !== STATUS_DONE).text('提交复核');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmSubmitModal')).show();
+    }
+    function hideSubmitModal() {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmSubmitModal')).hide();
+    }
+    function doSubmitStartOrProgress(isSubmit) {
+        var t = null;
+        for (var i = 0; i < tasks.length; i++) if (tasks[i].id === submitTaskId) { t = tasks[i]; break; }
+        if (!t) return;
+        var total = taskPapers(t);
+        t.submitNote = $.trim($('#gm-sub-note').val() || '');
+        if (!t.startedAt) t.startedAt = SJ.Utils.today();
+        if (isSubmit) {
+            t.status = STATUS_REVIEW;
+            t.submittedAt = SJ.Utils.today();
+            // 重新送审：清除上次复核的通过/打回标记，避免表格仍显示旧结果
+            t.reviewResult = '';
+            t.reviewComment = '';
+            t.reviewedBy = '';
+            t.reviewedAt = '';
+            t.updatedAt = Date.now();
+            persistTask(t);
+            hideSubmitModal();
+            refreshAll();
+            SJ.Utils.alert('已提交复核，等待学科组长/复核人审核', 'success');
+        } else {
+            // 开始批改：待批改 → 批改中
+            t.status = STATUS_IN_PROGRESS;
+            t.updatedAt = Date.now();
+            persistTask(t);
+            hideSubmitModal();
+            refreshAll();
+            SJ.Utils.alert('已标记为"批改中"，开始批改吧！', 'success');
+        }
+    }
+    $('#gm-sub-start').on('click', function () { doSubmitStartOrProgress(false); });
+    $('#gm-sub-review').on('click', function () { doSubmitStartOrProgress(true); });
+
+    function openReviewModal(task, forceResult) {
+        reviewTaskId = task.id;
+        $('#gm-rv-info').html(
+            '年级班级：<b>' + esc(task.gradeName || gradeName(task.gradeId)) + ' ' + esc(task.className || className(task.classId)) + '</b>' +
+            ' · 学科：<b>' + esc(task.subjectName || subjectName(task.subjectId)) + '</b><br>' +
+            '批改教师：<b>' + esc(task.teacherName || '—') + '</b>' +
+            ' · 试卷总份数：<b>' + taskPapers(task) + '</b>' +
+            (task.submitNote ? '<br>批改备注：<span class="text-muted">' + esc(task.submitNote) + '</span>' : '') +
+            (defaultReviewer(task) ? '<br>默认复核人：<b>' + esc(teacherName(defaultReviewer(task))) + '</b>' : '<br><span class="num-negative">⚠ 未设置复核人，请先在「👥 学科组长」中设置</span>')
+        );
+        $('#gm-rv-result').val(forceResult || 'pass');
+        $('#gm-rv-comment').val(task.reviewComment || '');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmReviewModal')).show();
+    }
+    function hideReviewModal() {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmReviewModal')).hide();
+    }
+    $('#gm-rv-save').on('click', function () {
+        var t = null;
+        for (var i = 0; i < tasks.length; i++) if (tasks[i].id === reviewTaskId) { t = tasks[i]; break; }
+        if (!t) return;
+        if (!defaultReviewer(t)) {
+            SJ.Utils.alert('该任务没有可用复核人，无法完成复核。请先在「👥 学科组长」中设置组长。', 'warning');
+            return;
+        }
+        var result = $('#gm-rv-result').val();
+        var comment = $.trim($('#gm-rv-comment').val() || '');
+        if (result === 'reject' && !comment) {
+            SJ.Utils.alert('打回时必须填写理由，方便批改教师针对性修改', 'warning');
+            return;
+        }
+        t.reviewResult = result;
+        t.reviewComment = comment;
+        t.reviewedBy = defaultReviewer(t);
+        t.reviewedAt = SJ.Utils.today();
+        if (result === 'pass') {
+            t.status = STATUS_DONE;
+            t.progress = taskPapers(t);  // 通过 → 视为全部完成
+        } else {
+            // 打回 → 回到"批改中"，让批改教师看到修改
+            t.status = STATUS_IN_PROGRESS;
+        }
+        t.updatedAt = Date.now();
+        persistTask(t);
+        hideReviewModal();
+        refreshAll();
+        SJ.Utils.alert(result === 'pass' ? '✅ 复核通过，任务已完成' : '❌ 已打回，批改教师会看到您的意见',
+            result === 'pass' ? 'success' : 'warning');
+    });
+    $('#gm-rv-dismiss').on('click', function () { hideReviewModal(); });
+
+    $('#gmBody').on('click', 'button[data-act]', function () {
+        var id = String($(this).attr('data-id') || '');
+        var t = null;
+        for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) { t = tasks[i]; break; }
+        if (!t) return;
+        var act = $(this).attr('data-act');
+
+        if (act === 'start' || act === 'submit') {
+            openSubmitModal(t, act === 'submit' ? 'submit' : 'progress');
+
+        } else if (act === 'review-pass') {
+            openReviewModal(t, 'pass');
+
+        } else if (act === 'review-reject') {
+            openReviewModal(t, 'reject');
+
+        } else if (act === 'recall') {
+            SJ.Utils.confirm('将该任务从"待复核"撤回？撤回后批改教师可以继续修改', function () {
+                t.status = STATUS_IN_PROGRESS;
+                t.reviewResult = '';
+                t.reviewComment = '';
+                t.updatedAt = Date.now();
+                persistTask(t);
+                refreshAll();
+                SJ.Utils.alert('已撤回', 'success');
+            });
+
+        } else if (act === 'toggle') {
+            if (t.status === STATUS_DONE) {
+                SJ.Utils.confirm('撤销完成？撤销后将回到"批改中"状态', function () {
+                    t.status = STATUS_IN_PROGRESS;
+                    t.progress = 0;
+                    t.reviewResult = '';
+                    t.reviewComment = '';
+                    t.reviewedBy = '';
+                    t.reviewedAt = '';
+                    t.updatedAt = Date.now();
+                    persistTask(t);
+                    refreshAll();
+                });
+            } else {
+                // 兼容旧版直接标记完成
+                t.status = STATUS_DONE;
+                t.progress = taskPapers(t);
+                t.updatedAt = Date.now();
+                persistTask(t);
+                refreshAll();
+            }
+
+        } else if (act === 'sample') {
+            openSampleModal(t);
+
+        } else if (act === 'del') {
+            SJ.Utils.confirm('删除该批改任务？\n' + (t.gradeName || gradeName(t.gradeId)) +
+                (t.className || className(t.classId)) + ' · ' + (t.subjectName || subjectName(t.subjectId)) +
+                ' · ' + (t.teacherName || '待分配'), function () {
+                    SJ.Dao.remove(KEY, t.id);
+                    reloadTasks();
+                    refreshAll();
+                    SJ.Utils.alert('已删除', 'success');
+                });
+        }
+    });
+
+    /* ==================== 抽检登记台账 ==================== */
+    var sampleTaskId = '';
+    function openSampleModal(t) {
+        sampleTaskId = t.id;
+        var need = requiredSample(t);
+        var lead = leaderOf(t.subjectId);
+        $('#gm-s-info').html(
+            '年级班级：<b>' + esc(t.gradeName || gradeName(t.gradeId)) + ' ' + esc(t.className || className(t.classId)) + '</b>' +
+            ' · 学科：<b>' + esc(t.subjectName || subjectName(t.subjectId)) + '</b><br>' +
+            '批改教师：<b>' + esc(t.teacherName || '待分配') + '</b>' +
+            ' · 试卷份数：<b>' + taskPapers(t) + '</b>' +
+            ' <span class="muted">（应抽 ' + need + ' 份，不低于20%）</span>'
+        );
+        $('#gm-s-require').val(need);
+        $('#gm-s-checked').val(num(t.sampleChecked) || 0);
+        $('#gm-s-errors').val(num(t.sampleErrors) || 0);
+        $('#gm-s-date').val(t.sampleDate || todayStr);
+        $('#gm-s-by').val(t.sampledBy || (lead && teacherMap[lead] ? teacherName(lead) : ''));
+        $('#gm-s-note').val(t.sampleNote || '');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmSampleModal')).show();
+    }
+    function hideSampleModal() {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmSampleModal')).hide();
+    }
+    $('#gm-s-save').on('click', function () {
+        var t = null;
+        for (var i = 0; i < tasks.length; i++) if (tasks[i].id === sampleTaskId) { t = tasks[i]; break; }
+        if (!t) return;
+        var need = requiredSample(t);
+        var ck = Math.floor(num($('#gm-s-checked').val()));
+        var er = Math.floor(num($('#gm-s-errors').val()));
+        if (ck <= 0) { SJ.Utils.alert('请填写实际抽检份数', 'warning'); return; }
+        if (ck > taskPapers(t)) { SJ.Utils.alert('抽检份数不能超过试卷份数 ' + taskPapers(t) + ' 份', 'warning'); return; }
+        if (er > ck) { SJ.Utils.alert('发现问题份数不能超过抽检份数', 'warning'); return; }
+        t.sampleChecked = ck;
+        t.sampleErrors = er;
+        t.sampleDate = $('#gm-s-date').val() || todayStr;
+        t.sampledBy = $.trim($('#gm-s-by').val() || '');
+        t.sampleNote = $.trim($('#gm-s-note').val() || '');
+        t.updatedAt = Date.now();
+        persistTask(t);
+        hideSampleModal();
+        refreshAll();
+        SJ.Utils.alert(ck < need ? '已登记。抽检份数低于应抽的 ' + need + ' 份，台账中已标红提醒。' : '抽检登记已保存。',
+            ck < need ? 'warning' : 'success');
+    });
+    $('#gm-s-clear').on('click', function () {
+        var t = null;
+        for (var i = 0; i < tasks.length; i++) if (tasks[i].id === sampleTaskId) { t = tasks[i]; break; }
+        if (!t) return;
+        SJ.Utils.confirm('清除该任务的抽检登记？', function () {
+            t.sampleChecked = 0;
+            t.sampleErrors = 0;
+            t.sampleDate = '';
+            t.sampledBy = '';
+            t.sampleNote = '';
+            t.updatedAt = Date.now();
+            persistTask(t);
+            hideSampleModal();
+            refreshAll();
+        });
+    });
+
+    /* ==================== 筛选事件 ==================== */
+    $('#gm-f-exam').on('change', function () {
+        state.exam = $(this).val() || '';
+        saveState(); refreshAll();
+    });
+    $('#gm-f-group').on('change', function () {
+        state.langGroup = $(this).val() || '';
+        saveState(); refreshAll();
+    });
+    $('#gm-f-status').on('change', function () {
+        state.status = $(this).val() || '';
+        saveState(); refreshAll();
+    });
+    $('#gm-f-grade').on('change', function () {
+        state.gradeId = $(this).val() || '';
+        saveState(); refreshAll();
+    });
+    $('#gm-f-teacher').on('change', function () {
+        state.teacherId = $(this).val() || '';
+        saveState(); refreshAll();
+    });
+    $('#gm-f-subject').on('change', function () {
+        state.subjectId = $(this).val() || '';
+        saveState(); refreshAll();
+    });
+    $('#gm-reset').on('click', function () {
+        state.exam = ''; state.langGroup = ''; state.gradeId = ''; state.teacherId = ''; state.subjectId = ''; state.status = '';
+        saveState(); fillFilters(); refreshAll();
+    });
+
+    /* ==================== 清除本考试 ==================== */
+    $('#gm-clear').on('click', function () {
+        if (!state.exam) { SJ.Utils.alert('请先选择考试类型', 'warning'); return; }
+        var n = tasks.filter(function (t) { return t.examName === state.exam; }).length;
+        if (!n) { SJ.Utils.alert('该考试还没有批改任务', 'info'); return; }
+        SJ.Utils.confirm('删除「' + state.exam + '」的 ' + n + ' 条批改任务？其他考试不受影响。', function () {
+            // 保留「学科归类编排」的分组与教师选择，只清空页面上的批改任务
+            var planBackup = null;
+            if (planState && ((planState.built && planState.built.length) || (planState.pool && planState.pool.length))) {
+                planBackup = JSON.parse(JSON.stringify({ pool: planState.pool, built: planState.built }));
+            }
+            var all = (SJ.Dao.list(KEY) || []).filter(function (t) {
+                return !(t.term === term && t.examName === state.exam);
+            });
+            SJ.Dao.save(KEY, all);
+            reloadTasks();
+            fillTeacherFilter();
+            refreshAll();
+            if (planBackup) {
+                planState = planBackup;
+                renderPlan();
+            }
+            SJ.Utils.alert('已清除 ' + n + ' 条任务', 'success');
+        });
+    });
+
+    /* ==================== 学科组长设置 ==================== */
+    function leadOptionsHtml(fk, selected) {
+        // 候选人为该科类全部任课老师（与「学科归类编排」的组内教师口径一致）
+        var ids = Object.keys(teachByFamily[fk] || {}).filter(function (id) { return teacherIdSet[id]; });
+        ids.sort(function (a, b) { return SJ.Utils.compareStaff(teacherMap[a], teacherMap[b]); });
+        var html = '<option value="">未设置</option>';
+        if (selected && ids.indexOf(selected) < 0 && teacherIdSet[selected]) {
+            ids.unshift(selected);
+        }
+        ids.forEach(function (id) {
+            html += '<option value="' + esc(id) + '"' + (id === selected ? ' selected' : '') + '>' +
+                esc(teacherName(id)) + '</option>';
+        });
+        if (!ids.length) html += '<option value="" disabled hidden>该科类暂无任课教师</option>';
+        return html;
+    }
+    function renderLeadBody() {
+        // 与「学科归类编排」同一科类口径：同学科类合并为一组，共选一位组长
+        var byLang = {};
+        subjects.filter(function (s) { return isStandardSubject(s.id); })
+            .sort(function (a, b) { return subjectRank(a.id) - subjectRank(b.id); })
+            .forEach(function (s) {
+                var fk = familyKey(s.id);
+                var lg = subjectLangGroup(s.id);
+                var gm = byLang[lg] || (byLang[lg] = { map: {}, order: [] });
+                if (!gm.map[fk]) {
+                    gm.map[fk] = { fk: fk, name: subjectFamily(s.id), sids: [] };
+                    gm.order.push(fk);
+                }
+                gm.map[fk].sids.push(s.id);
+            });
+        var html = '';
+        ['zh', 'myen', 'wa'].forEach(function (lg) {
+            var gm = byLang[lg];
+            if (!gm || !gm.order.length) return;
+            html += '<div class="gm-lead-group">' +
+                '<div class="gm-lead-gtitle">' + esc(LANG_GROUPS[lg].label) + '</div>';
+            gm.order.forEach(function (fk) {
+                var grp = gm.map[fk];
+                var names = grp.sids.map(subjectName);
+                var label = grp.sids.length > 1 ? grp.name + '（' + names.join('、') + '）' : names[0];
+                // 组内任一学科已设的组长作为当前值
+                var selected = '';
+                grp.sids.forEach(function (sid) { if (!selected && leads[sid]) selected = leads[sid]; });
+                html += '<div class="gm-lead-row">' +
+                    '<div class="gm-lead-subject">' + esc(label) + '</div>' +
+                    '<select class="form-select form-select-sm gm-lead-select" data-subjects="' + esc(grp.sids.join(',')) + '">' +
+                        leadOptionsHtml(fk, selected) +
+                    '</select>' +
+                '</div>';
+            });
+            html += '</div>';
+        });
+        if (!html) html = '<div class="text-muted" style="font-size:12px">当前没有可设置组长的学科</div>';
+        $('#gmLeadBody').html(html);
+    }
+    $('#gm-leads').on('click', function () {
+        if (!term) { SJ.Utils.alert('请先在右上角选择当前学期', 'warning'); return; }
+        renderLeadBody();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmLeadModal')).show();
+    });
+    $('#gm-leads-save').on('click', function () {
+        var next = {};
+        $('#gmLeadBody .gm-lead-select').each(function () {
+            var sids = String($(this).attr('data-subjects') || '').split(',');
+            var tid = $(this).val() || '';
+            if (!tid) return;
+            // 科类组长同时写入组内全部学科，逐学科查询时口径一致
+            sids.forEach(function (sid) { if (sid) next[sid] = tid; });
+        });
+        leads = next;
+        allLeads[term] = next;
+        try { localStorage.setItem(LEAD_KEY, JSON.stringify(allLeads)); } catch (e) {}
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmLeadModal')).hide();
+        refreshAll();
+        SJ.Utils.alert('科类组长已保存，表格中的「复核人」已自动更新', 'success');
+    });
+
+    /* ==================== 不批改学科 ==================== */
+    function renderExcludeBody() {
+        var html = '';
+        subjects.filter(function (s) { return isStandardSubject(s.id); })
+            .sort(function (a, b) { return subjectRank(a.id) - subjectRank(b.id); })
+            .forEach(function (s) {
+            var g = subjectLangGroup(s.id);
+            html += '<label class="gm-excl-item">' +
+                '<input class="form-check-input" type="checkbox" data-id="' + esc(s.id) + '"' +
+                    (excludedSubjectIds[s.id] ? ' checked' : '') + '>' +
+                '<span>' + esc(s.name) + '</span>' +
+                '<span class="gm-group-tag gm-group-' + g + '">' + esc(LANG_GROUPS[g].label) + '</span>' +
+            '</label>';
+        });
+        if (!html) html = '<div class="text-muted" style="font-size:12px">当前没有可设置的学科</div>';
+        $('#gmExcludeBody').html(html);
+    }
+    $('#gm-exclude').on('click', function () {
+        renderExcludeBody();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmExcludeModal')).show();
+    });
+    $('#gm-exclude-save').on('click', function () {
+        var ids = [];
+        $('#gmExcludeBody input[type="checkbox"]:checked').each(function () {
+            ids.push(String($(this).attr('data-id') || ''));
+        });
+        excludedSubjectIds = {};
+        ids.forEach(function (id) { excludedSubjectIds[id] = true; });
+        try { localStorage.setItem(EXCLUDE_KEY, JSON.stringify(ids)); } catch (e) {}
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('gmExcludeModal')).hide();
+        refreshAll();
+        SJ.Utils.alert(ids.length
+            ? '已设置 ' + ids.length + ' 个不批改学科，统计和表格已排除这些学科'
+            : '已取消全部不批改学科', 'success');
+    });
+
+    /* ==================== 导出 Excel ==================== */
+    var EXPORT_HEADERS_ALL = ['序号', '考试', '批改组', '年级', '班级', '学科', '批改模式', '题目类型',
+        '试卷份数', '状态', '批改教师', '复核人', '复核结果', '复核意见',
+        '抽检份数', '问题份数', '抽检人', '抽检日期'];
+    var EXPORT_HEADERS_TEACHER = ['序号', '考试', '批改组', '年级', '班级', '学科', '批改模式', '题目类型',
+        '试卷份数', '状态', '复核人', '复核结果', '复核意见',
+        '抽检份数', '问题份数', '抽检人', '抽检日期'];
+    $('#gm-export').on('click', function () {
+        if (!window.XLSX || !window.ExcelExport) {
+            SJ.Utils.alert('导出组件未加载，请刷新页面后重试', 'warning');
+            return;
+        }
+        var list = getFilteredTasks();
+        if (!list.length) { SJ.Utils.alert('当前没有可导出的批改任务', 'warning'); return; }
+        var schoolName = (SJ.SCHOOL && SJ.SCHOOL.nameCN) || '';
+        var gradeOrder = {};
+        grades.forEach(function (g, i) { gradeOrder[g.id] = i; });
+        function sortRows(rows) {
+            return rows.sort(function (a, b) {
+                var ga = gradeOrder[a.gradeId], gb = gradeOrder[b.gradeId];
+                if (ga !== gb) return (ga === undefined ? 999 : ga) - (gb === undefined ? 999 : gb);
+                var ca = a.className || className(a.classId), cb = b.className || className(b.classId);
+                var cc = ca.localeCompare(cb, 'zh', { numeric: true });
+                if (cc) return cc;
+                return subjectRank(a.subjectId) - subjectRank(b.subjectId);
+            });
+        }
+        function statusText(t) {
+            return t.status || STATUS_PENDING;
+        }
+        function makeSheet(rows, title, withTeacher) {
+            var headers = withTeacher ? EXPORT_HEADERS_ALL : EXPORT_HEADERS_TEACHER;
+            var cols = headers.length;
+            var aoa = [[ExcelExport.buildExportTitle(term, title)], headers.slice()];
+            rows.forEach(function (t, i) {
+                var mode = t.gradingMode || 'whole';
+                var total = taskPapers(t);
+                var row = [
+                    i + 1,
+                    t.examName || '',
+                    LANG_GROUPS[subjectLangGroup(t.subjectId)].label,
+                    t.gradeName || gradeName(t.gradeId),
+                    t.className || className(t.classId),
+                    t.subjectName || subjectName(t.subjectId),
+                    mode === 'flow' ? '流水作业' : '整卷',
+                    t.itemType || '',
+                    total,
+                    statusText(t)
+                ];
+                if (withTeacher) row.push(t.teacherName || teacherName(t.teacherId) || '待分配');
+                row.push(reviewerText(t));
+                row.push(t.reviewResult === 'pass' ? '通过' : (t.reviewResult === 'reject' ? '打回' : ''));
+                row.push(t.reviewComment || '');
+                row.push(num(t.sampleChecked) > 0 ? num(t.sampleChecked) : '');
+                row.push(num(t.sampleChecked) > 0 ? num(t.sampleErrors) : '');
+                row.push(t.sampledBy || '');
+                row.push(t.sampleDate || '');
+                aoa.push(row);
+            });
+            var gset = {}, cset = {}, sset = {}, totalPapers = 0;
+            rows.forEach(function (t) {
+                gset[t.gradeId || t.gradeName || ''] = 1;
+                cset[t.classId || t.className || ''] = 1;
+                sset[t.subjectId || t.subjectName || ''] = 1;
+                totalPapers += taskPapers(t);
+            });
+            var sumRow = new Array(cols).fill('');
+            sumRow[0] = '合计';
+            sumRow[3] = Object.keys(gset).length + ' 个年级';
+            sumRow[4] = Object.keys(cset).length + ' 个班';
+            sumRow[5] = Object.keys(sset).length + ' 个学科';
+            sumRow[8] = totalPapers;
+            var sumRowIdx = aoa.length;
+            aoa.push(sumRow);
+            var foot = ExcelExport.appendFooterRows(aoa, cols, schoolName, { sigColB: 4, sigColBEnd: 6 });
+            var ws = XLSX.utils.aoa_to_sheet(aoa);
+            ws['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: cols - 1 } },
+                { s: { r: sumRowIdx, c: 0 }, e: { r: sumRowIdx, c: 2 } }
+            ].concat(foot.merges);
+            ws['!cols'] = ExcelExport.autoColWidths(aoa, 1, aoa.length - 4);
+            ExcelExport.applyStandardSheetStyle(ws, cols, aoa.length, {
+                hasFooter: true, sumRow: aoa.length - 5, sumLabelEnd: -1, sigColB: 4, sigColBEnd: 6
+            });
+            return ws;
+        }
+        var mode = $('#gm-export-mode').val() || 'all';
+        var wb = XLSX.utils.book_new();
+        if (mode === 'byteacher') {
+            var groups = {}, used = {};
+            list.forEach(function (t) {
+                var key = t.teacherId || 'NONE';
+                if (!groups[key]) {
+                    groups[key] = { name: t.teacherName || teacherName(t.teacherId) || '待分配', rows: [] };
+                }
+                groups[key].rows.push(t);
+            });
+            var teacherOrder = {};
+            teachers.forEach(function (t, i) { teacherOrder[t.id] = i; });
+            var keys = Object.keys(groups).sort(function (a, b) {
+                var ia = teacherOrder[a], ib = teacherOrder[b];
+                if (ia === undefined) ia = 9999;
+                if (ib === undefined) ib = 9999;
+                if (ia !== ib) return ia - ib;
+                return groups[a].name.localeCompare(groups[b].name, 'zh');
+            });
+            keys.forEach(function (k) {
+                var g = groups[k];
+                var sheetName = g.name.replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 28) || '未命名';
+                if (used[sheetName]) {
+                    var n = 2;
+                    while (used[sheetName + '(' + n + ')']) { n++; }
+                    sheetName = sheetName + '(' + n + ')';
+                }
+                used[sheetName] = true;
+                XLSX.utils.book_append_sheet(wb, makeSheet(sortRows(g.rows), '试卷批改安排表·' + g.name, false), sheetName);
+            });
+        } else {
+            XLSX.utils.book_append_sheet(wb, makeSheet(sortRows(list.slice()), '试卷批改安排表（综合）', true), '批改安排');
+        }
+        ExcelExport.saveWorkbook(wb, ExcelExport.makeFileName(term, mode === 'byteacher' ? '试卷批改安排表（分教师）' : '试卷批改安排表（综合）', '导出'));
+    });
+
+    /* ==================== 初始化 ==================== */
+    fillFilters();
+    refreshAll();
+});
+</script>
+<script src="../assets/js/legacy-titlebar.js"></script>
+</body>
+</html>
+

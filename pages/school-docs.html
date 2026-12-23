@@ -1,0 +1,1178 @@
+<!--
+ * ===================================================================
+ * school-docs.html  学校档案（Word / Excel / PPT / PDF / 图片等文件归档与下载）
+ *
+ * 用于把学校日常的 Word（.docx/.doc）、Excel（.xlsx/.xls/.csv）、PPT（.pptx/.ppt）、
+ * PDF、图片（.jpg/.png 等）、压缩包、文本等文件统一录入归档，登记分类与备注，
+ * 按需下载原件查阅（不做在线预览）、批量下载、导出档案目录清单。
+ *
+ * 存储方案（纯前端，离线可用，不依赖后端）：
+ *   - 元数据：localStorage 键 sj_school_docs_v1（文件名/类型/分类/大小/备注等）
+ *   - 文件本体：IndexedDB（sj_blob_db / doc_blobs）存 Blob，容量大，
+ *     不受 localStorage 约 5MB 限制；单文件上限 50MB
+ *
+ * 文件查看方式：
+ *   - 不做在线预览：文件本体存 IndexedDB，按需下载后用 Word/WPS 打开
+ *
+ * 数据模型：
+ *   { id, name(完整文件名), baseName(不含扩展名), ext(小写无点),
+ *     kind('word'|'excel'|'ppt'|'pdf'|'image'|'archive'|'text'), category, size(字节), remark,
+ *     createdAt, updatedAt }
+ * ===================================================================
+-->
+<html lang="zh-CN" data-theme="light" data-accent="brass" data-font="std" class="sj-shell sj-hiding">
+<head>
+    <!--sj-theme-preload--><script>(function(){try{
+var K='sj_theme_pref',raw='';
+try{raw=localStorage.getItem('__sj_theme_mirror')||''}catch(e){}
+try{if(!raw)raw=localStorage.getItem(K)||''}catch(e){}
+if(!raw){try{var m=document.cookie.match(new RegExp('(?:^|; )'+K+'=([^;]*)'));if(m)raw=decodeURIComponent(m[1])}catch(e){}}
+var p={};try{p=JSON.parse(raw||'{}')||{}}catch(e){}
+if(p.v!==3)p={};
+var t=p.theme||'ink';
+if(t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'ink':'light'}
+if(t==='paper')t='light';
+if(t==='dark')t='ink';
+if(t==='green')t='forest';
+if(t==='orange')t='amber';
+var BG={ink:'#0e1116',graphite:'#121416',navy:'#0b1017',wine:'#120e10',forest:'#0d1211',amber:'#13100c',light:'#f1f4f8'};
+if(!BG[t])t='ink';
+var A={brass:1,copper:1,teal:1,green:1,steel:1,crimson:1,sand:1,slate:1};
+var F={compact:1,std:1,comfort:1,large:1};
+var r=document.documentElement;
+r.setAttribute('data-theme',t);
+r.setAttribute('data-accent',A[p.accent]?p.accent:'brass');
+r.setAttribute('data-font',F[p.font]?p.font:'std');
+r.style.backgroundColor=BG[t];
+try{r.style.setProperty('color-scheme',t==='light'?'light':'dark')}catch(e){}
+}catch(e){}})();</script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>学校档案 - 榮玲康胶队中小学办公室管理系统</title>
+    <!-- 主题首屏同步：必须在样式之前执行，避免先白后黑 -->
+    <script src="../assets/js/theme-boot.js"></script>
+    <script src="../assets/js/shell-cache.js"></script>
+    <link href="../assets/lib/bootstrap.min.css" rel="stylesheet">
+    <link href="../assets/lib/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/theme.css?v=20261205d" rel="stylesheet">
+    <link href="../assets/css/ds.css?v=20261204m" rel="stylesheet">
+    <link href="../assets/css/legacy-shell.css" rel="stylesheet">
+    <link rel="icon" type="image/png" href="../tupian/xuexiaoLOGO.png">
+    <style>
+      /* 学校档案私有：仅令牌；表格/徽章/统计/导入表 */
+      .sd-table .col-name .fname{font-weight:600;color:var(--ds-text);word-break:break-all}
+      .sd-table .col-remark{text-align:left;font-size:var(--ds-fs-xs);color:var(--ds-text-2);max-width:180px}
+      .sd-table .col-size{white-space:nowrap;color:var(--ds-text-2)}
+      .sd-table .col-date{white-space:nowrap;color:var(--ds-text-3);font-size:var(--ds-fs-xs)}
+      .sd-badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:var(--ds-fs-xs);font-weight:600;white-space:nowrap}
+      .sd-badge-excel{background:color-mix(in srgb,var(--ds-ok) 16%,transparent);color:var(--ds-ok);border:1px solid color-mix(in srgb,var(--ds-ok) 35%,transparent)}
+      .sd-badge-word{background:color-mix(in srgb,var(--ds-info) 16%,transparent);color:var(--ds-info);border:1px solid color-mix(in srgb,var(--ds-info) 35%,transparent)}
+      .sd-badge-ppt{background:color-mix(in srgb,var(--ds-warn) 16%,transparent);color:var(--ds-warn);border:1px solid color-mix(in srgb,var(--ds-warn) 35%,transparent)}
+      .sd-badge-pdf{background:color-mix(in srgb,var(--ds-danger) 16%,transparent);color:var(--ds-danger);border:1px solid color-mix(in srgb,var(--ds-danger) 35%,transparent)}
+      .sd-badge-image{background:color-mix(in srgb,#4f9d8c 16%,transparent);color:#4f9d8c;border:1px solid color-mix(in srgb,#4f9d8c 35%,transparent)}
+      .sd-badge-archive{background:color-mix(in srgb,var(--ds-text-2) 18%,transparent);color:var(--ds-text-2);border:1px solid color-mix(in srgb,var(--ds-text-2) 35%,transparent)}
+      .sd-badge-text{background:color-mix(in srgb,var(--ds-text-2) 14%,transparent);color:var(--ds-text-2);border:1px solid color-mix(in srgb,var(--ds-text-2) 28%,transparent)}
+      .sd-stat-row{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline}
+      .sd-stat{display:flex;align-items:baseline;gap:6px}
+      .sd-stat .lbl{color:var(--ds-text-3);font-size:var(--ds-fs-xs)}
+      .sd-stat .val{font-size:var(--ds-fs-lg);font-weight:700}
+      .sd-stat .v-blue{color:var(--ds-accent)}
+      .sd-stat .v-green{color:var(--ds-ok)}
+      .sd-stat .v-orange{color:var(--ds-warn)}
+      .sd-empty-row td{padding:34px;color:var(--ds-text-3);font-size:var(--ds-fs-sm)}
+      /* 操作列：表头与数据行统一固定宽度，空表/有数据时列宽不变，避免按钮闪动 */
+      .sd-table th.cell-actions,
+      .sd-table td.sd-act-btns{width:260px;min-width:260px;max-width:260px;white-space:nowrap;text-align:right}
+      .sd-act-btns .btn{margin:0 0 0 6px;padding-left:10px;padding-right:10px}
+      .sd-act-btns .btn:first-child{margin-left:0}
+      .sd-imp-table{width:100%;border-collapse:collapse;font-size:var(--ds-fs-xs)}
+      .sd-imp-table th{background:var(--ds-bg-elev-2);padding:6px 8px;border-bottom:1px solid var(--ds-line);text-align:left;white-space:nowrap}
+      .sd-imp-table td{padding:5px 8px;border-bottom:1px solid var(--ds-line);vertical-align:middle}
+      .sd-imp-table .form-select,.sd-imp-table .form-control{font-size:var(--ds-fs-xs);padding:2px 22px 2px 6px}
+      .sd-imp-tag{display:inline-block;padding:1px 8px;border-radius:9px;font-size:var(--ds-fs-xs);font-weight:600}
+      .sd-imp-tag-add{background:color-mix(in srgb,var(--ds-ok) 16%,transparent);color:var(--ds-ok)}
+      .sd-imp-tag-rep{background:color-mix(in srgb,var(--ds-warn) 16%,transparent);color:var(--ds-warn)}
+      /* 分类管理：固定三列（名称 / 档案数 / 操作），任何缩放下都不重叠 */
+      .sd-cat-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;column-gap:8px;align-items:center;
+        padding:7px 2px;border-bottom:1px solid var(--ds-line);min-height:40px}
+      .sd-cat-row:last-child{border-bottom:0}
+      .sd-cat-row.is-editing{grid-template-columns:minmax(0,1fr) auto auto}
+      .sd-cat-name{font-weight:600;color:var(--ds-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .sd-cat-count{display:inline-block;padding:1px 9px;border-radius:9px;font-size:var(--ds-fs-xs);line-height:18px;
+        background:var(--ds-bg-elev-2);border:1px solid var(--ds-line);color:var(--ds-text-3);white-space:nowrap}
+      .sd-cat-count.is-used{background:color-mix(in srgb,var(--ds-info) 14%,transparent);border-color:color-mix(in srgb,var(--ds-info) 34%,transparent);color:var(--ds-info)}
+      .sd-cat-row .btn{white-space:nowrap}
+    </style>
+    <script src="../assets/js/legacy-shell-boot.js"></script>
+</head>
+<body>
+<div id="sjTitleBar"><img class="sj-tb-logo" src="../办公室.png" alt=""><span class="sj-tb-brand">办公室管理系统</span><button type="button" class="sj-tb-btn" data-act="settings">设置</button><button type="button" class="sj-tb-btn" data-act="about" style="min-width:90px">关于应用</button><span class="sj-tb-spacer"></span><button type="button" class="sj-tb-btn sj-tb-win" data-act="min">—</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="max">□</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="close">✕</button></div>
+
+<div id="app"></div>
+
+<!-- 编辑档案信息弹窗 -->
+<div class="modal fade" id="sdEditModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="sd-edit-title">编辑档案信息</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2">
+          <label class="form-label">文件名称 <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <input type="text" class="form-control" id="sd-f-name">
+            <span class="input-text text-muted" id="sd-f-ext" style="align-self:center;padding-left:8px;"></span>
+          </div>
+          <div class="form-text">扩展名不可修改，避免打开异常</div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">档案分类</label>
+          <select class="form-select" id="sd-f-category"></select>
+        </div>
+        <div class="mb-1">
+          <label class="form-label">备注</label>
+          <input type="text" class="form-control" id="sd-f-remark" placeholder="如：2025-2026学年第一学期上报版（选填）">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="sd-btn-save">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 分类管理弹窗 -->
+<div class="modal fade" id="sdCatModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">档案分类管理</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <div class="d-flex gap-2 mb-3">
+          <input type="text" class="form-control form-control-sm" id="sd-cat-new" placeholder="输入新分类名称，如：安全台账" maxlength="12">
+          <button class="btn btn-primary btn-sm" id="sd-cat-add">添加分类</button>
+        </div>
+        <div id="sd-cat-list" style="max-height:380px;overflow-y:auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 导入确认弹窗 -->
+<div class="modal fade" id="sdImportModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">学校档案导入确认</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <div id="sd-imp-summary"></div>
+        <div id="sd-imp-error"></div>
+        <div class="alert alert-info" style="padding:8px 10px;margin-bottom:8px;">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <label class="form-label mb-0" style="font-size:12.5px;">统一设置分类：</label>
+            <select class="form-select form-select-sm" id="sd-imp-cat-all" style="width:var(--ds-col-w-150);"></select>
+            <label class="form-label mb-0" style="font-size:12.5px;margin-left:10px;">同名文件，</label>
+            <div class="form-check form-check-inline mb-0">
+              <input class="form-check-input" type="radio" name="sd-imp-dup" id="sd-imp-dup-rep" value="replace" checked>
+              <label class="form-check-label" for="sd-imp-dup-rep" style="font-size:12.5px;">替换原文件内容（保留备注）</label>
+            </div>
+            <div class="form-check form-check-inline mb-0">
+              <input class="form-check-input" type="radio" name="sd-imp-dup" id="sd-imp-dup-keep" value="keep">
+              <label class="form-check-label" for="sd-imp-dup-keep" style="font-size:12.5px;">两个都保留（自动改名）</label>
+            </div>
+          </div>
+        </div>
+        <div id="sd-imp-detail" style="max-height:330px;overflow:auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-sm btn-primary" id="sd-imp-ok">确认导入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="sdImportFile" multiple style="display:none;">
+<input type="file" id="sdReplaceFile" style="display:none;">
+
+<script src="../assets/lib/jquery.min.js"></script>
+<script src="../assets/lib/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/common.js?v=20261213c"></script>
+<script src="../assets/js/legacy-auth.js"></script>
+<script src="../assets/js/legacy-modals.js"></script>
+<script src="../assets/js/office-notice.js"></script>
+<script src="../assets/js/legacy-dropdown.js"></script>
+<script src="../assets/js/legacy-sysmodal.js"></script>
+<script src="../assets/js/legacy-import.js"></script>
+<script src="../assets/js/quick-import.js"></script>
+<script src="../assets/js/import-hub.js"></script>
+<script src="../assets/js/sj-datepicker.js?v=20261204m"></script>
+<script src="../assets/js/layout.js?v=20261213c"></script>
+<script src="../assets/js/theme-switcher.js?v=20261201"></script>
+<script src="../assets/js/ui.js?v=20261201c"></script>
+<script src="../assets/lib/xlsx.bundle.js"></script>
+<script src="../assets/js/excel-export.js?v=20261204m"></script>
+<script>
+(function () {
+    'use strict';
+
+
+    // ==================== 常量 ====================
+    var META_KEY = 'sj_school_docs_v1';
+    var CAT_KEY = 'sj_school_doc_cats_v1';
+    var DB_NAME = 'sj_blob_db', DB_VER = 1, BLOB_STORE = 'doc_blobs';
+    var MAX_FILE_SIZE = 50 * 1024 * 1024;   // 单文件50MB
+
+
+    // 预置分类（首次使用初始化，之后用户可自行新增/重命名删除）
+    var DEFAULT_CATEGORIES = ['教务教学', '计划总结', '财务收费', '德育管理', '总务后勤', '人事师资', '证件资质', '通知公告', '其他'];
+    var KIND_INFO = {
+        word:   { label: 'Word',  icon: '', cls: 'sd-badge-word',  exts: ['docx', 'doc'],
+            mime: { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword' } },
+        excel:  { label: 'Excel', icon: '', cls: 'sd-badge-excel', exts: ['xlsx', 'xls', 'csv'],
+            mime: { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', csv: 'text/csv' } },
+        ppt:    { label: 'PPT',   icon: '', cls: 'sd-badge-ppt',   exts: ['pptx', 'ppt'],
+            mime: { pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ppt: 'application/vnd.ms-powerpoint' } },
+        pdf:    { label: 'PDF',   icon: '', cls: 'sd-badge-pdf',   exts: ['pdf'],
+            mime: { pdf: 'application/pdf' } },
+        image:  { label: '图片',  icon: '', cls: 'sd-badge-image', exts: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'],
+            mime: { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' } },
+        archive:{ label: '压缩包', icon: '', cls: 'sd-badge-archive', exts: ['zip', 'rar', '7z'],
+            mime: { zip: 'application/zip', rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed' } },
+        text:   { label: '文本',  icon: '', cls: 'sd-badge-text',  exts: ['txt'],
+            mime: { txt: 'text/plain' } }
+    };
+    var KIND_ORDER = ['word', 'excel', 'ppt', 'pdf', 'image', 'archive', 'text'];
+    /** 扩展名 → 类型，由 KIND_INFO 自动展开，避免两处维护走样 */
+    var EXT_KIND = (function () {
+        var m = {};
+        KIND_ORDER.forEach(function (k) {
+            (KIND_INFO[k].exts || []).forEach(function (e) { m[e] = k; });
+        });
+        return m;
+    })();
+    /** 导入/替换时允许的文件选择器 */
+    var ACCEPT_ALL = '.' + Object.keys(EXT_KIND).join(',.');
+    function acceptOfKind(kind) {
+        var info = KIND_INFO[kind];
+        return info ? '.' + info.exts.join(',.') : ACCEPT_ALL;
+    }
+    /** 提示语：列出所有支持的扩展名 */
+    var SUPPORT_TIP = (function () {
+        var parts = [];
+        KIND_ORDER.forEach(function (k) {
+            parts.push(KIND_INFO[k].label + '（' + KIND_INFO[k].exts.map(function (e) { return '.' + e; }).join(' / ') + '）');
+        });
+        return parts.join('、');
+    })();
+
+    var filter = { keyword: '', kind: '', category: '' };
+    var editingId = null;
+    var replacingId = null;
+    var selected = {};          // 勾选集合id -> true
+    var importPlan = null;      // 待执行的导入计划
+
+
+    // ==================== 元数据存储（localStorage）====================
+    function safeGet(key, def) {
+        try {
+            var raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : def;
+        } catch (e) { return def; }
+    }
+    function safeSet(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+        catch (e) { SJ.Utils.alert('本地存储空间不足，请先删除部分档案', 'error'); return false; }
+    }
+    function getMeta() { return safeGet(META_KEY, []) || []; }
+    function setMeta(list) { return safeSet(META_KEY, list); }
+
+
+    // ==================== 分类管理（localStorage，用户可自定义） ====================
+    /** 读取分类列表；首次使用时用预置分类初始化 */
+    function getCats() {
+        var cats = safeGet(CAT_KEY, null);
+        if (!cats || !Array.isArray(cats) || !cats.length) {
+            cats = DEFAULT_CATEGORIES.slice();
+            safeSet(CAT_KEY, cats);
+        }
+        return cats.filter(function (c) { return $.trim(String(c || '')); });
+    }
+    function setCats(list) { return safeSet(CAT_KEY, list); }
+    /** 新档案默认分类：优先用「其他」，分类表为空时兜底 */
+    function defaultCat() {
+        var cats = getCats();
+        return cats.indexOf('其他') >= 0 ? '其他' : (cats[0] || '其他');
+    }
+    /** 各分类下档案数量统计 */
+    function catUsage() {
+        var usage = {};
+        getMeta().forEach(function (it) {
+            var c = it.category || '其他';
+            usage[c] = (usage[c] || 0) + 1;
+        });
+        return usage;
+    }
+    /** 新增分类：名称非空、去重*/
+    function addCat(name) {
+        name = $.trim(String(name || ''));
+        if (!name) return { ok: false, msg: '请输入分类名称' };
+        if (name.length > 12) return { ok: false, msg: '分类名称最大12 个字' };
+        var cats = getCats();
+        var dup = cats.some(function (c) { return c.toLowerCase() === name.toLowerCase(); });
+        if (dup) return { ok: false, msg: '分类「' + name + '」已存在' };
+        cats.push(name);
+        if (!setCats(cats)) return { ok: false, msg: '保存失败，请重试' };
+        return { ok: true };
+    }
+    /** 重命名分类：同步更新该分类下所有档案*/
+    function renameCat(oldName, newName) {
+        newName = $.trim(String(newName || ''));
+        if (!newName) return { ok: false, msg: '请输入分类名称' };
+        if (newName.length > 12) return { ok: false, msg: '分类名称最大12个字' };
+        if (oldName === newName) return { ok: true };
+        var cats = getCats();
+        var dup = cats.some(function (c) { return c !== oldName && c.toLowerCase() === newName.toLowerCase(); });
+        if (dup) return { ok: false, msg: '分类「' + newName + '」已存在' };
+        var idx = cats.indexOf(oldName);
+        if (idx < 0) return { ok: false, msg: '原分类不存在' };
+        cats[idx] = newName;
+        if (!setCats(cats)) return { ok: false, msg: '保存失败，请重试' };
+
+        // 同步档案数据
+        var meta = getMeta(), changed = false;
+        meta.forEach(function (it) {
+            if ((it.category || '其他') === oldName) { it.category = newName; it.updatedAt = Date.now(); changed = true; }
+        });
+        if (changed) setMeta(meta);
+        return { ok: true };
+    }
+    /** 删除分类：分类下仍有档案时禁止删除；至少保留一个分类*/
+    function deleteCat(name) {
+        var cats = getCats();
+        if (cats.length <= 1) return { ok: false, msg: '至少需要保留一个分类' };
+        var usage = catUsage();
+        if (usage[name]) return { ok: false, msg: '分类「' + name + '」下还有 ' + usage[name] + ' 个档案，请先把这些档案调整到其他分类' };
+        if (!setCats(cats.filter(function (c) { return c !== name; }))) return { ok: false, msg: '删除失败，请重试' };
+        return { ok: true };
+    }
+
+
+    // ==================== 文件本体存储（IndexedDB）====================
+    function openDb() {
+        return new Promise(function (resolve, reject) {
+            var req = indexedDB.open(DB_NAME, DB_VER);
+            req.onupgradeneeded = function () {
+                var db = req.result;
+                if (!db.objectStoreNames.contains(BLOB_STORE)) {
+                    db.createObjectStore(BLOB_STORE, { keyPath: 'id' });
+                }
+            };
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () { reject(req.error); };
+        });
+    }
+    function idbPut(id, blob) {
+        return openDb().then(function (db) {
+            return new Promise(function (resolve, reject) {
+                var tx = db.transaction(BLOB_STORE, 'readwrite');
+                tx.objectStore(BLOB_STORE).put({ id: id, blob: blob });
+                tx.oncomplete = function () { resolve(); };
+                tx.onerror = function () { reject(tx.error); };
+                tx.onabort = function () { reject(tx.error); };
+            });
+        });
+    }
+    function idbGet(id) {
+        return openDb().then(function (db) {
+            return new Promise(function (resolve, reject) {
+                var tx = db.transaction(BLOB_STORE, 'readonly');
+                var req = tx.objectStore(BLOB_STORE).get(id);
+                req.onsuccess = function () { resolve(req.result ? req.result.blob : null); };
+                req.onerror = function () { reject(req.error); };
+            });
+        });
+    }
+
+
+    // ==================== 工具函数 ====================
+    function genId() {
+        return SJ.Utils.genId ? SJ.Utils.genId('D') : ('sd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8));
+    }
+    function splitFileName(fullName) {
+        var m = String(fullName || '').match(/^(.*)\.([^.]+)$/);
+        if (m) return { base: m[1], ext: m[2].toLowerCase() };
+        return { base: String(fullName || ''), ext: '' };
+    }
+    function kindOfExt(ext) { return EXT_KIND[(ext || '').toLowerCase()] || null; }
+    function mimeOf(ext) {
+        var k = kindOfExt(ext);
+        return k ? (KIND_INFO[k].mime[ext] || 'application/octet-stream') : 'application/octet-stream';
+    }
+    function formatSize(bytes) {
+        bytes = bytes || 0;
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+    }
+    function fmtTs(ts) {
+        if (!ts) return '—';
+        var d = new Date(ts);
+        function p(n) { return ('0' + n).slice(-2); }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+            ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+    function safeFileName(name) {
+        return String(name || '未命名').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_');
+    }
+
+
+    // ==================== 页面渲染 ====================
+    function render() {
+        var $content = Layout.render('schooldocs', {
+            title: '学校档案',
+            breadcrumb: '校产管理 / 学校档案'
+        });
+
+        var html = '' +
+  '<div class="page-header">' +
+    '<div class="page-head-text">' +
+      '<h1 class="page-title">学校档案管理</h1>' +
+      '<div class="sd-stat-row" id="sd-stats"></div>' +
+    '</div>' +
+    '<div class="ds-head-actions">' +
+      '<button class="btn btn-primary btn-sm" id="sd-btn-import">导入文件</button>' +
+    '</div>' +
+  '</div>' +
+  '<div id="sd-dangling-alert" class="alert alert-warning" role="alert" style="display:none;padding:8px 10px;margin-bottom:8px;"></div>' +
+  '<div class="panel is-fill">' +
+    '<div class="panel-toolbar">' +
+      '<div class="search-box">' +
+        '<input type="text" class="form-control form-control-sm" id="sd-search" placeholder="搜索文件名/备注">' +
+        '<select class="form-select form-select-sm" id="sd-filter-kind"></select>' +
+        '<select class="form-select form-select-sm" id="sd-filter-cat"></select>' +
+      '</div>' +
+      '<div class="btn-group-action">' +
+        '<button class="btn btn-outline-success btn-sm" id="sd-btn-export-list">导出档案清单</button>' +
+        '<button class="btn btn-outline-primary btn-sm" id="sd-btn-batch-down">下载所选</button>' +
+        '<button class="btn btn-outline-danger btn-sm" id="sd-btn-batch-del">删除所选</button>' +
+        '<button class="btn btn-outline-danger btn-sm" id="sd-btn-clear-all" title="清除全部档案记录（分类设置保留）">清除</button>' +
+        '<button class="btn btn-outline-secondary btn-sm" id="sd-btn-cat-manage" title="新增、重命名或删除档案分类">分类管理</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="table-card">' +
+      '<table class="data-table sd-table">' +
+        '<thead><tr>' +
+          '<th class="col-chk"><input type="checkbox" id="sd-check-all"></th>' +
+          '<th class="col-num">序号</th>' +
+          '<th>文件名称</th>' +
+          '<th>类型</th>' +
+          '<th>分类</th>' +
+          '<th>大小</th>' +
+          '<th>录入时间</th>' +
+          '<th>更新时间</th>' +
+          '<th>备注</th>' +
+          '<th class="cell-actions">操作</th>' +
+        '</tr></thead>' +
+        '<tbody id="sd-tbody"></tbody>' +
+      '</table>' +
+    '</div>' +
+  '</div>';
+
+        $content.html(html);
+        $content.addClass('is-fill');
+
+        var cats = getCats();
+        $('#sd-filter-kind').html(
+            '<option value="">全部类型</option>' +
+            KIND_ORDER.map(function (k) {
+                return '<option value="' + k + '">' + KIND_INFO[k].label + '</option>';
+            }).join('')).val(filter.kind);
+        $('#sd-filter-cat').html('<option value="">全部分类</option>' +
+            cats.map(function (c) { return '<option value="' + SJ.Utils.escape(c) + '"' + (filter.category === c ? ' selected' : '') + '>' + SJ.Utils.escape(c) + '</option>'; }).join(''));
+        $('#sd-search').val(filter.keyword);
+
+
+        // 编辑弹窗分类下拉（保留档案上可能存在的已被删除分类）
+        var editCats = cats.slice();
+        $('#sd-f-category').html(editCats.map(function (c) { return '<option value="' + SJ.Utils.escape(c) + '">' + SJ.Utils.escape(c) + '</option>'; }).join(''));
+
+        refreshView();
+    }
+
+    function getFilteredList(list) {
+        var kw = $.trim(filter.keyword).toLowerCase();
+        return list.filter(function (it) {
+            if (filter.kind && it.kind !== filter.kind) return false;
+            if (filter.category && it.category !== filter.category) return false;
+            if (kw) {
+                var hay = [it.name, it.baseName, it.remark, it.category]
+                    .map(function (x) { return String(x || '').toLowerCase(); }).join(' ');
+                if (hay.indexOf(kw) < 0) return false;
+            }
+            return true;
+        });
+    }
+
+    // 悬挂对账（只提示，不自动删数据）：元数据有但本体缺失 / 本体有但元数据多余
+    function refreshDangling() {
+        var $box = $('#sd-dangling-alert');
+        if (!$box.length || !SJ.BlobStore) return;
+        var meta = getMeta();
+        var metaIds = {};
+        meta.forEach(function (m) { if (m && m.id) metaIds[m.id] = true; });
+        SJ.BlobStore.listAll().then(function (blobs) {
+            var blobIds = {};
+            blobs.forEach(function (b) { blobIds[b.id] = true; });
+            var missing = meta.filter(function (m) { return m.id && !blobIds[m.id]; });
+            var orphan = blobs.filter(function (b) { return b.id && !metaIds[b.id]; });
+            var n = missing.length + orphan.length;
+            if (!n) { $box.hide(); return; }
+            var parts = [];
+            if (missing.length) parts.push(missing.length + ' 条档案附件缺失');
+            if (orphan.length) parts.push(orphan.length + ' 条附件本体多余');
+            $box.html('<b>发现 ' + n + ' 条悬挂记录（' + parts.join('、') + '），请重新上传或清理。</b>' +
+                '<button type="button" class="btn-close float-end" id="sd-dangling-close" aria-label="关闭"></button>');
+            $box.show();
+        }).catch(function () { $box.hide(); });
+    }
+
+    function refreshView() {
+        var all = getMeta();
+        var list = getFilteredList(all);
+        SJ.Utils.emptyActionGuard(all.length === 0, ['#sd-btn-export-list'], ['#sd-btn-clear-all']);
+
+
+        // 统计基于全部档案
+        var officeCnt = 0, mediaCnt = 0, totalSize = 0;
+        all.forEach(function (it) {
+            if (it.kind === 'word' || it.kind === 'excel' || it.kind === 'ppt') officeCnt++;
+            else if (it.kind === 'pdf' || it.kind === 'image') mediaCnt++;
+            totalSize += (it.size || 0);
+        });
+        $('#sd-stats').html(
+            '<div class="sd-stat"><span class="lbl">档案总数</span><span class="val">' + all.length + '</span></div>' +
+            '<div class="sd-stat"><span class="lbl">Office 文档</span><span class="val v-green">' + officeCnt + '</span></div>' +
+            '<div class="sd-stat"><span class="lbl">PDF / 图片</span><span class="val v-blue">' + mediaCnt + '</span></div>' +
+            '<div class="sd-stat"><span class="lbl">占用空间</span><span class="val v-orange">' + formatSize(totalSize) + '</span></div>'
+        );
+
+        var html = '';
+        if (!list.length) {
+            html = '<tr class="sd-empty-row"><td colspan="10">' +
+                (all.length ? '没有符合筛选条件的档案' : '还没有任何档案，点上方「导入文件」把学校的 Word / Excel / PPT / PDF / 图片等文件归档进来') +
+                '</td></tr>';
+        } else {
+            html = list.map(function (it, idx) {
+                var info = KIND_INFO[it.kind] || KIND_INFO.word;
+                return '<tr>' +
+                    '<td><input type="checkbox" class="sd-chk" data-id="' + it.id + '"' + (selected[it.id] ? ' checked' : '') + '></td>' +
+                    '<td>' + (idx + 1) + '</td>' +
+                    '<td class="col-name"><span class="sd-ftype-icon">' + info.icon + '</span>' +
+                        '<span class="fname" title="' + SJ.Utils.escape(it.name) + '">' + SJ.Utils.escape(it.name) + '</span></td>' +
+                    '<td><span class="sd-badge ' + info.cls + '">' + info.label + '</span></td>' +
+                    '<td>' + SJ.Utils.escape(it.category || '其他') + '</td>' +
+                    '<td class="col-size">' + formatSize(it.size) + '</td>' +
+                    '<td class="col-date">' + fmtTs(it.createdAt) + '</td>' +
+                    '<td class="col-date">' + fmtTs(it.updatedAt) + '</td>' +
+                    '<td class="col-remark" title="' + SJ.Utils.escape(it.remark || '') + '">' + SJ.Utils.escape(it.remark || '-') + '</td>' +
+                    '<td class="sd-act-btns" data-keep="1">' +
+                        '<button class="btn btn-outline-success btn-sm sd-btn-down" data-id="' + it.id + '">下载</button> ' +
+                        '<button class="btn btn-outline-info btn-sm sd-btn-replace" data-id="' + it.id + '" title="用新文件替换内容，文件名/分类/备注不变">替换</button> ' +
+                        '<button class="btn btn-outline-warning btn-sm sd-btn-edit" data-id="' + it.id + '">编辑</button> ' +
+                        '<button class="btn btn-outline-danger btn-sm sd-btn-del" data-id="' + it.id + '">删除</button>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+        }
+        $('#sd-tbody').html(html);
+
+
+        // 全选框状态（基于当前筛选行）
+        var visibleIds = list.map(function (it) { return it.id; });
+        var checkedCnt = visibleIds.filter(function (id) { return selected[id]; }).length;
+        $('#sd-check-all').prop('checked', visibleIds.length > 0 && checkedCnt === visibleIds.length);
+        refreshDangling();
+    }
+
+
+    // ==================== 编辑元数据====================
+    function openEdit(id) {
+        var it = getMeta().find(function (x) { return x.id === id; });
+        if (!it) return;
+        editingId = id;
+        $('#sd-edit-title').text('编辑档案信息');
+        $('#sd-f-name').val(it.baseName || '');
+        $('#sd-f-ext').text('.' + (it.ext || ''));
+
+        // 重建分类下拉；档案当前分类若已不在分类表中，作为临时选项保留
+        var cats = getCats();
+        var curCat = it.category || '其他';
+        if (cats.indexOf(curCat) < 0) cats = [curCat].concat(cats);
+        $('#sd-f-category').html(cats.map(function (c) {
+            return '<option value="' + SJ.Utils.escape(c) + '">' + SJ.Utils.escape(c) + '</option>';
+        }).join('')).val(curCat);
+        $('#sd-f-remark').val(it.remark || '');
+        new bootstrap.Modal($('#sdEditModal')[0]).show();
+        setTimeout(function () { $('#sd-f-name').focus(); }, 300);
+    }
+
+    function saveEdit() {
+        var base = $.trim($('#sd-f-name').val());
+        if (!base) { SJ.Utils.alert('请填写文件名称', 'warning'); $('#sd-f-name').focus(); return; }
+        if (/[\\/:*?"<>|]/.test(base)) { SJ.Utils.alert('文件名不能包含\\ / : * ? " < > | 等字符', 'warning'); return; }
+        var list = getMeta();
+        var it = list.find(function (x) { return x.id === editingId; });
+        if (!it) return;
+        var newName = base + (it.ext ? ('.' + it.ext) : '');
+        var dup = list.some(function (x) {
+            return x.id !== editingId && x.name.toLowerCase() === newName.toLowerCase();
+        });
+        if (dup) { SJ.Utils.alert('已存在同名文件「' + newName + '」，请换个名称', 'warning'); return; }
+
+        it.baseName = base;
+        it.name = newName;
+        it.category = $('#sd-f-category').val() || '其他';
+        it.remark = $.trim($('#sd-f-remark').val());
+        it.updatedAt = Date.now();
+        if (!setMeta(list)) return;
+        bootstrap.Modal.getInstance($('#sdEditModal')[0]).hide();
+        refreshView();
+    }
+
+
+    // ==================== 删除 ====================
+    function deleteDoc(id) {
+        var list = getMeta();
+        var it = list.find(function (x) { return x.id === id; });
+        if (!it) return;
+        SJ.Utils.confirm('确定删除档案「' + it.name + '」吗？文件原件将一并清除', function () {
+            setMeta(list.filter(function (x) { return x.id !== id; }));
+            // 公共方法：记墓碑 + 删本体；元数据与本体同时清除，被删附件不被旧备份包回填
+            SJ.BlobStore.remove(id);
+            delete selected[id];
+            refreshView();
+        });
+    }
+
+    function batchDelete() {
+        var list = getMeta();
+        var targets = list.filter(function (x) { return selected[x.id]; });
+        if (!targets.length) { SJ.Utils.alert('请先勾选要删除的档案', 'warning'); return; }
+        SJ.Utils.confirm('确定删除勾选的 ' + targets.length + ' 个档案吗？文件原件将一并清除', function () {
+            var ids = {};
+            targets.forEach(function (it) {
+                ids[it.id] = true;
+                SJ.BlobStore.remove(it.id);
+            });
+            setMeta(list.filter(function (x) { return !ids[x.id]; }));
+            selected = {};
+            refreshView();
+        });
+    }
+
+
+    // ==================== 分类管理弹窗 ====================
+    var catEditingName = null;  // 正在重命名的分类原名（同一时刻仅一行）
+
+    function openCatModal() {
+        catEditingName = null;
+        $('#sd-cat-new').val('');
+        renderCatList();
+        new bootstrap.Modal($('#sdCatModal')[0]).show();
+        setTimeout(function () { $('#sd-cat-new').focus(); }, 300);
+    }
+
+    function renderCatList() {
+        var cats = getCats();
+        var usage = catUsage();
+        if (!cats.length) {
+            $('#sd-cat-list').html('<div class="text-center text-muted py-4">暂无分类，请在上方输入框添加</div>');
+            return;
+        }
+        var html = cats.map(function (c) {
+            var cnt = usage[c] || 0;
+            if (catEditingName === c) {
+                return '<div class="sd-cat-row is-editing" data-cat="' + SJ.Utils.escape(c) + '">' +
+                    '<input type="text" class="form-control form-control-sm sd-cat-rename-input" value="' + SJ.Utils.escape(c) + '" maxlength="12">' +
+                    '<button class="btn btn-success btn-sm sd-cat-rename-ok" title="保存（回车）"><i class="bi bi-check"></i></button>' +
+                    '<button class="btn btn-outline-secondary btn-sm sd-cat-rename-cancel" title="取消（Esc）"><i class="bi bi-x"></i></button>' +
+                    '</div>';
+            }
+            return '<div class="sd-cat-row" data-cat="' + SJ.Utils.escape(c) + '">' +
+                '<span class="sd-cat-name">' + SJ.Utils.escape(c) + '</span>' +
+                '<span class="sd-cat-count' + (cnt ? ' is-used' : '') + '">' + cnt + ' 个档案</span>' +
+                '<button class="btn btn-outline-warning btn-sm sd-cat-rename">重命名</button>' +
+                '<button class="btn btn-outline-danger btn-sm sd-cat-del"' + (cnt ? ' disabled title="该分类下还有 ' + cnt + ' 个档案，请先调整这些档案的分类"' : '') + '>删除</button>' +
+                '</div>';
+        }).join('');
+        $('#sd-cat-list').html(html);
+    }
+
+    /** 分类增删改后，同步主页筛选下拉与编辑弹窗下拉，并刷新表格 */
+    function syncCatDropdowns() {
+        var cats = getCats();
+        $('#sd-filter-cat').html('<option value="">全部分类</option>' +
+            cats.map(function (c) { return '<option value="' + SJ.Utils.escape(c) + '">' + SJ.Utils.escape(c) + '</option>'; }).join(''));
+        if (filter.category && cats.indexOf(filter.category) >= 0) {
+            $('#sd-filter-cat').val(filter.category);
+        } else {
+            filter.category = '';
+        }
+        $('#sd-f-category').html(cats.map(function (c) {
+            return '<option value="' + SJ.Utils.escape(c) + '">' + SJ.Utils.escape(c) + '</option>';
+        }).join(''));
+        refreshView();
+    }
+
+    function doAddCat() {
+        var $inp = $('#sd-cat-new');
+        var r = addCat($inp.val());
+        if (!r.ok) { SJ.Utils.alert(r.msg, 'warning'); $inp.focus(); return; }
+        $inp.val('');
+        renderCatList();
+        syncCatDropdowns();
+        $inp.focus();
+    }
+
+    function doRenameCat(oldName) {
+        var newName = $.trim($('.sd-cat-rename-input').val());
+        var r = renameCat(oldName, newName);
+        if (!r.ok) { SJ.Utils.alert(r.msg, 'warning'); return; }
+        catEditingName = null;
+        if (filter.category === oldName) filter.category = newName;
+        renderCatList();
+        syncCatDropdowns();
+    }
+
+    function doDeleteCat(name) {
+        SJ.Utils.confirm('确定删除分类「' + name + '」吗？', function () {
+            var r = deleteCat(name);
+            if (!r.ok) { SJ.Utils.alert(r.msg, 'warning'); return; }
+            if (filter.category === name) filter.category = '';
+            renderCatList();
+            syncCatDropdowns();
+        });
+    }
+
+
+    // ==================== 下载（导出原件） ====================
+    function downloadDoc(id) {
+        var it = getMeta().find(function (x) { return x.id === id; });
+        if (!it) return Promise.resolve(false);
+        return idbGet(id).then(function (blob) {
+            if (!blob) { SJ.Utils.alert('文件原件丢失，可能已被浏览器清理', 'error'); return false; }
+            var out = new Blob([blob], { type: mimeOf(it.ext) });
+            return SJ.FileSaver.save(out, safeFileName(it.name));
+        });
+    }
+
+    function batchDownload() {
+        var list = getMeta();
+        var targets = list.filter(function (x) { return selected[x.id]; });
+        if (!targets.length) { SJ.Utils.alert('请先勾选要下载的档案', 'warning'); return; }
+        var envTip = (SJ.ENV && SJ.ENV.isElectron)
+            ? '桌面端会逐个弹出另存为窗口'
+            : '浏览器请允许下载多个文件';
+        SJ.Utils.confirm('确定下载勾选的 ' + targets.length + ' 个文件吗？（' + envTip + '）', function () {
+            var i = 0;
+            function next() {
+                if (i >= targets.length) return;
+                var id = targets[i++].id;
+                downloadDoc(id).then(function () { setTimeout(next, 500); }, function () { setTimeout(next, 500); });
+            }
+            next();
+        });
+    }
+
+
+    // ==================== 替换文件 ====================
+    function startReplace(id) {
+        var it = getMeta().find(function (x) { return x.id === id; });
+        if (!it) return;
+        replacingId = id;
+        $('#sdReplaceFile').val('').attr('accept', acceptOfKind(it.kind)).click();
+    }
+    function handleReplaceFile(file) {
+        var id = replacingId;
+        var parts = splitFileName(file.name);
+        var kind = kindOfExt(parts.ext);
+        var old = getMeta().find(function (x) { return x.id === id; });
+        replacingId = null;
+        if (!old) return;
+        if (!kind) { SJ.Utils.alert('不支持该格式，可导入 ' + SUPPORT_TIP, 'warning'); return; }
+        if (kind !== old.kind) {
+            SJ.Utils.alert('原文件是 ' + KIND_INFO[old.kind].label + ' 类型，替换文件也必须是相同类型', 'warning');
+            return;
+        }
+        if (file.size > MAX_FILE_SIZE) { SJ.Utils.alert('文件过大（' + formatSize(file.size) + '），单个文件不能超过 ' + formatSize(MAX_FILE_SIZE), 'warning'); return; }
+
+        SJ.Utils.confirm('确定用「' + file.name + '」替换「' + old.name + '」的内容吗？（文件名、分类、备注不变）', function () {
+            idbPut(id, file).then(function () {
+                var list = getMeta();
+                var it = list.find(function (x) { return x.id === id; });
+                it.size = file.size;
+                it.ext = parts.ext;
+                it.updatedAt = Date.now();
+                setMeta(list);
+                refreshView();
+                SJ.Utils.alert('文件内容已替换', 'success');
+            }).catch(function (err) {
+                console.error(err);
+                SJ.Utils.alert('替换失败：本地存储空间不足', 'error');
+            });
+        });
+    }
+
+
+    // ==================== 导入 ====================
+    function handleImportFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        if (!files.length) return;
+
+        var skipped = [];
+        var prepared = [];
+        files.forEach(function (f) {
+            var parts = splitFileName(f.name);
+            var kind = kindOfExt(parts.ext);
+            if (!kind) { skipped.push(f.name + '（不支持的格式）'); return; }
+            if (f.size > MAX_FILE_SIZE) { skipped.push(f.name + '（超过' + formatSize(MAX_FILE_SIZE) + ' 上限）'); return; }
+            prepared.push({ file: f, base: parts.base, ext: parts.ext, kind: kind, size: f.size, category: defaultCat() });
+        });
+
+        if (!prepared.length) {
+            SJ.Utils.alert('以下文件无法导入：\n' + skipped.join('\n'), 'warning');
+            return;
+        }
+
+
+        // 同名标记（与系统已有比对）；同名替换默认保留原档案分类
+        var meta = getMeta();
+        prepared.forEach(function (p) {
+            p.fullName = p.base + '.' + p.ext;
+            p.existing = meta.find(function (m) { return m.name.toLowerCase() === p.fullName.toLowerCase(); }) || null;
+            if (p.existing) p.category = p.existing.category || defaultCat();
+        });
+
+        importPlan = { items: prepared, skipped: skipped, dupMode: 'replace' };
+        showImportPlan();
+    }
+
+    function showImportPlan() {
+        var plan = importPlan;
+        var totalSize = plan.items.reduce(function (s, p) { return s + p.size; }, 0);
+        var repCnt = plan.items.filter(function (p) { return p.existing; }).length;
+        // 严重问题：不支持的类型 / 超过大小上限等无法导入的文件 → 禁止导入，需修正后重新选择
+        var errs = plan.skipped.slice();
+        plan.errors = errs;
+
+        var cats = getCats();
+        $('#sd-imp-cat-all').html('<option value="">—不批量修改</option>' +
+            cats.map(function (c) { return '<option value="' + SJ.Utils.escape(c) + '">' + SJ.Utils.escape(c) + '</option>'; }).join(''));
+        $('input[name=sd-imp-dup][value=' + plan.dupMode + ']').prop('checked', true);
+
+        $('#sd-imp-summary').html('共选择 <b>' + plan.items.length + '</b> 个文件，合计 <b>' + formatSize(totalSize) + '</b>' +
+            (repCnt ? '，其中<b style="color:var(--ds-warn);">' + repCnt + ' 个与已有档案同名</b>' : '') +
+            (plan.skipped.length ? '（<b style="color:var(--ds-danger);">' + plan.skipped.length + ' 个已跳过</b>）' : ''));
+        $('#sd-imp-error').html(errs.length
+            ? '<div style="background:var(--ds-danger);border-left:3px solid var(--ds-danger);padding:6px 10px;border-radius:3px;color:var(--ds-danger);max-height:130px;overflow:auto;"><b>有 ' + errs.length + ' 个文件无法导入，已禁止导入，请修正后重新选择：</b><br>' +
+              SJ.Utils.escape(errs.slice(0, 30).join('\n')).replace(/\n/g, '<br>') +
+              (errs.length > 30 ? '<br>… 共 ' + errs.length + ' 个文件' : '') + '</div>'
+            : '');
+
+        var html = '<table class="sd-imp-table"><thead><tr>' +
+            '<th style="width:var(--ds-col-w-36);">#</th><th>文件名称</th><th style="width:var(--ds-col-w-60);">类型</th>' +
+            '<th style="width:var(--ds-col-w-80);">大小</th><th style="width:var(--ds-col-w-120);">分类</th><th style="width:var(--ds-col-w-88);">状态</th>' +
+            '</tr></thead><tbody>';
+        plan.items.forEach(function (p, i) {
+            var info = KIND_INFO[p.kind];
+
+            // 该文件当前分类若不在分类表中，作为临时选项保留
+            var rowCats = cats.slice();
+            if (p.category && rowCats.indexOf(p.category) < 0) rowCats = [p.category].concat(rowCats);
+            var catOptions = rowCats.map(function (c) {
+                return '<option value="' + SJ.Utils.escape(c) + '"' + (c === p.category ? ' selected' : '') + '>' + SJ.Utils.escape(c) + '</option>';
+            }).join('');
+            html += '<tr>' +
+                '<td>' + (i + 1) + '</td>' +
+                '<td class="sd-imp-name">' + SJ.Utils.escape(p.fullName) + '</td>' +
+                '<td><span class="sd-badge ' + info.cls + '">' + info.label + '</span></td>' +
+                '<td style="white-space:nowrap;">' + formatSize(p.size) + '</td>' +
+                '<td><select class="form-select form-select-sm sd-imp-cat" data-idx="' + i + '">' +
+                    catOptions +
+                '</select></td>' +
+                '<td>' + (p.existing
+                    ? '<span class="sd-imp-tag sd-imp-tag-rep">同名替换</span>'
+                    : '<span class="sd-imp-tag sd-imp-tag-add">新增</span>') + '</td>' +
+            '</tr>';
+        });
+        html += '</tbody></table>';
+        $('#sd-imp-detail').html(html);
+        $('#sd-imp-ok').prop('disabled', errs.length > 0).text('确认导入')
+            .css({ opacity: errs.length ? 0.5 : 1, cursor: errs.length ? 'not-allowed' : 'pointer' })
+            .attr('title', errs.length ? '文件有错误，请先修正后重新导入' : '');
+        new bootstrap.Modal($('#sdImportModal')[0]).show();
+    }
+
+    /** 执行导入：按重名策略写入 IndexedDB + 更新元数据*/
+    function runImport() {
+        var plan = importPlan;
+        if (!plan) return;
+        if (plan.errors && plan.errors.length) {  // 兜底：存在严重问题时不写库
+            SJ.Utils.alert('有 ' + plan.errors.length + ' 个文件无法导入，已阻止写入，请修正后重新选择', 'warning');
+            return;
+        }
+        var btn = $('#sd-imp-ok').prop('disabled', true).text('导入两0/' + plan.items.length);
+
+        var meta = getMeta();
+        var usedNames = {};
+        meta.forEach(function (m) { usedNames[m.name.toLowerCase()] = true; });
+
+        function uniqueName(fullName) {
+            var lower = fullName.toLowerCase();
+            if (!usedNames[lower]) return fullName;
+            var parts = splitFileName(fullName);
+            var n = 1, candidate;
+            do {
+                candidate = parts.base + ' (' + n + ')' + (parts.ext ? '.' + parts.ext : '');
+                n++;
+            } while (usedNames[candidate.toLowerCase()]);
+            return candidate;
+        }
+
+        var addCnt = 0, repCnt = 0, failCnt = 0, i = 0;
+
+        function step() {
+            if (i >= plan.items.length) return finish();
+            var p = plan.items[i++];
+            btn.text('导入一' + i + '/' + plan.items.length);
+
+            var existing = meta.find(function (m) { return m.name.toLowerCase() === p.fullName.toLowerCase(); });
+            var isReplace = existing && plan.dupMode === 'replace';
+
+            var storeId, now = Date.now();
+            if (isReplace) {
+                storeId = existing.id;
+            } else {
+                storeId = genId();
+
+                // keep 模式（或 replace 模式下批次内重名）自动改名
+                if (usedNames[p.fullName.toLowerCase()] && !existing) {
+                    p.fullName = uniqueName(p.fullName);
+                    var nm = splitFileName(p.fullName);
+                    p.base = nm.base;
+                }
+            }
+
+            idbPut(storeId, p.file).then(function () {
+                if (isReplace) {
+                    existing.size = p.size;
+                    existing.ext = p.ext;
+                    existing.category = p.category;
+                    existing.updatedAt = now;
+                    repCnt++;
+                } else {
+                    meta.push({
+                        id: storeId,
+                        name: p.fullName,
+                        baseName: splitFileName(p.fullName).base,
+                        ext: p.ext,
+                        kind: p.kind,
+                        category: p.category,
+                        size: p.size,
+                        remark: '',
+                        createdAt: now,
+                        updatedAt: now
+                    });
+                    usedNames[p.fullName.toLowerCase()] = true;
+                    addCnt++;
+                }
+                setTimeout(step, 0);
+            }).catch(function (err) {
+                console.error('导入写入失败:', err);
+                failCnt++;
+                setTimeout(step, 0);
+            });
+        }
+        function finish() {
+            setMeta(meta);
+            importPlan = null;
+            var modal = bootstrap.Modal.getInstance($('#sdImportModal')[0]);
+            if (modal) modal.hide();
+            refreshView();
+            var msg = '导入完成：新增' + addCnt + ' 个，替换 ' + repCnt + ' 个';
+            if (failCnt) {
+                SJ.Utils.alert(msg + '，失败 ' + failCnt + ' 个（存储空间可能不足）', 'warning');
+            } else {
+                SJ.Utils.alert(msg, 'success');
+            }
+        }
+        step();
+    }
+
+
+    // ==================== 导出档案清单 Excel ====================
+    function exportList() {
+        if (!window.XLSX) { SJ.Utils.alert('导出库未加载，请刷新'); return; }
+        var X = window.XLSX;
+        var list = getMeta();
+        if (!list.length) { SJ.Utils.alert('暂无数据，无法导出', 'warning'); return; }
+
+        var headers = ['序号', '文件名称', '类型', '分类', '文件大小', '录入时间', '更新时间', '备注'];
+        var COLS = headers.length;
+        var rows = list.map(function (it, i) {
+            return [i + 1, it.name || '', KIND_INFO[it.kind] ? KIND_INFO[it.kind].label : '',
+                it.category || '', formatSize(it.size), fmtTs(it.createdAt), fmtTs(it.updatedAt), it.remark || ''];
+        });
+        var totalSize = list.reduce(function (s, it) { return s + (it.size || 0); }, 0);
+        var sumRowArr = new Array(COLS).fill('');
+        sumRowArr[1] = '合计' + list.length + ' 个档案';
+        sumRowArr[4] = formatSize(totalSize);
+        rows.push(sumRowArr);
+
+        var schoolName = (SJ.SCHOOL && SJ.SCHOOL.nameCN) || '';
+        var aoa = [[ExcelExport.buildExportTitle('', '学校档案文件清单')], headers.slice()].concat(rows);
+        var sumRowIdx = aoa.length - 1;
+        var foot = ExcelExport.appendFooterRows(aoa, COLS, schoolName);
+        var ws = X.utils.aoa_to_sheet(aoa);
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: COLS - 1 } },
+            { s: { r: sumRowIdx, c: 0 }, e: { r: sumRowIdx, c: 3 } }
+        ].concat(foot.merges);
+        ws['!cols'] = ExcelExport.autoColWidths(aoa, 1, sumRowIdx + 1);
+        ExcelExport.applyStandardSheetStyle(ws, COLS, aoa.length, { sumRow: sumRowIdx, sumLabelEnd: 3 });
+
+        var wb = X.utils.book_new();
+        X.utils.book_append_sheet(wb, ws, '学校档案清单');
+        X.writeFile(wb, ExcelExport.makeFileName('', '学校档案文件清单', '导出'));
+    }
+
+
+    // ==================== 事件绑定（委托，重渲染不丢失）====================
+    $(document).on('click', '#sd-btn-import', function () { $('#sdImportFile').val('').click(); });
+    $(document).on('click', '#sd-btn-export-list', exportList);
+    $(document).on('click', '#sd-btn-batch-down', batchDownload);
+    $(document).on('click', '#sd-btn-batch-del', batchDelete);
+    $(document).on('click', '#sd-btn-clear-all', function () {
+        var all = getMeta();
+        if (all.length === 0) { SJ.Utils.alert('暂无档案记录，无需清除'); return; }
+        SJ.Utils.confirm('确认清除全部 ' + all.length + ' 条档案记录吗？\n此操作不可恢复！', function () {
+            SJ.AdminGuard.requireAuth('清除学校档案', function () {
+                setMeta([]);
+                SJ.BlobStore.clearAll(); // 本体整库清除，避免悬挂孤儿附件
+                render();
+                SJ.Utils.alert('已清除全部档案记录', 'success');
+            });
+        });
+    });
+    $(document).on('click', '#sd-btn-cat-manage', openCatModal);
+
+
+    // ——分类管理弹窗 ——
+    $(document).on('click', '#sd-cat-add', doAddCat);
+    $(document).on('keydown', '#sd-cat-new', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); doAddCat(); }
+    });
+    $(document).on('click', '.sd-cat-rename', function () {
+        catEditingName = $(this).closest('.sd-cat-row').data('cat');
+        renderCatList();
+        var $i = $('.sd-cat-rename-input');
+        var v = $i.val();
+        $i.focus().val('').val(v);   // 聚焦并把光标移到末尾
+    });
+    $(document).on('click', '#sd-dangling-close', function () {
+        $('#sd-dangling-alert').hide();
+    });
+    $(document).on('click', '.sd-cat-rename-cancel', function () {
+        catEditingName = null; renderCatList();
+    });
+    $(document).on('click', '.sd-cat-rename-ok', function () {
+        if (catEditingName) doRenameCat(catEditingName);
+    });
+    $(document).on('keydown', '.sd-cat-rename-input', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); if (catEditingName) doRenameCat(catEditingName); }
+        if (e.key === 'Escape') { catEditingName = null; renderCatList(); }
+    });
+    $(document).on('click', '.sd-cat-del', function () {
+        var name = $(this).closest('.sd-cat-row').data('cat');
+        if (name) doDeleteCat(name);
+    });
+
+    $(document).on('input', '#sd-search', function () { filter.keyword = $(this).val(); refreshView(); });
+    $(document).on('change', '#sd-filter-kind', function () { filter.kind = $(this).val(); refreshView(); });
+    $(document).on('change', '#sd-filter-cat', function () { filter.category = $(this).val(); refreshView(); });
+
+    $(document).on('change', '#sd-check-all', function () {
+        var checked = $(this).prop('checked');
+        $('#sd-tbody .sd-chk').each(function () {
+            var id = $(this).data('id');
+            if (checked) selected[id] = true; else delete selected[id];
+            $(this).prop('checked', checked);
+        });
+    });
+    $(document).on('change', '.sd-chk', function () {
+        var id = $(this).data('id');
+        if ($(this).prop('checked')) selected[id] = true; else delete selected[id];
+        var list = getFilteredList(getMeta());
+        var visibleIds = list.map(function (it) { return it.id; });
+        var checkedCnt = visibleIds.filter(function (sid) { return selected[sid]; }).length;
+        $('#sd-check-all').prop('checked', visibleIds.length > 0 && checkedCnt === visibleIds.length);
+    });
+
+    $(document).on('click', '.sd-btn-down', function () { downloadDoc($(this).data('id')); });
+    $(document).on('click', '.sd-btn-replace', function () { startReplace($(this).data('id')); });
+    $(document).on('click', '.sd-btn-edit', function () { openEdit($(this).data('id')); });
+    $(document).on('click', '.sd-btn-del', function () { deleteDoc($(this).data('id')); });
+    $(document).on('click', '#sd-btn-save', saveEdit);
+
+
+    // 导入文件选择（可接受的扩展名由 KIND_INFO 决定）
+    $('#sdImportFile').attr('accept', ACCEPT_ALL);
+    $('#sdImportFile').on('change', function (e) {
+        handleImportFiles(e.target.files);
+        $(this).val('');
+    });
+    $('#sdReplaceFile').on('change', function (e) {
+        var f = e.target.files[0];
+        $(this).val('');
+        if (f) handleReplaceFile(f);
+    });
+
+
+    // 导入确认弹窗：统一分类 / 重名策略 / 行内分类
+    $(document).on('change', '#sd-imp-cat-all', function () {
+        var cat = $(this).val();
+        if (!cat || !importPlan) return;
+        $('.sd-imp-cat').val(cat);
+        importPlan.items.forEach(function (p) { p.category = cat; });
+    });
+    $(document).on('change', '.sd-imp-cat', function () {
+        if (importPlan) importPlan.items[parseInt($(this).data('idx'), 10)].category = $(this).val();
+    });
+    $(document).on('change', 'input[name=sd-imp-dup]', function () {
+        if (importPlan) importPlan.dupMode = $('input[name=sd-imp-dup]:checked').val() || 'replace';
+    });
+    $(document).on('click', '#sd-imp-ok', runImport);
+
+    /** 页面就绪 */
+    SJ.onReady(function () {
+        if (!SJ.Auth.guard()) return;
+        render();
+    });
+
+})();
+</script>
+<script src="../assets/js/legacy-titlebar.js"></script>
+</body>
+</html>

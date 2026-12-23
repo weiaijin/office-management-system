@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="ink" data-accent="brass" data-font="std" class="sj-shell sj-hiding">
+<head>
+    <meta charset="utf-8">
+    <!--sj-theme-preload--><script>(function(){try{
+var K='sj_theme_pref',raw='';
+try{raw=localStorage.getItem('__sj_theme_mirror')||''}catch(e){}
+try{if(!raw)raw=localStorage.getItem(K)||''}catch(e){}
+if(!raw){try{var m=document.cookie.match(new RegExp('(?:^|; )'+K+'=([^;]*)'));if(m)raw=decodeURIComponent(m[1])}catch(e){}}
+var p={};try{p=JSON.parse(raw||'{}')||{}}catch(e){}
+if(p.v!==3)p={};
+var t=p.theme||'ink';
+if(t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'ink':'light'}
+if(t==='paper')t='light';
+if(t==='dark')t='ink';
+if(t==='green')t='forest';
+if(t==='orange')t='amber';
+var BG={ink:'#0e1116',graphite:'#121416',navy:'#0b1017',wine:'#120e10',forest:'#0d1211',amber:'#13100c',light:'#f1f4f8'};
+if(!BG[t])t='ink';
+var A={brass:1,copper:1,teal:1,green:1,steel:1,crimson:1,sand:1,slate:1};
+var F={compact:1,std:1,comfort:1,large:1};
+var r=document.documentElement;
+r.setAttribute('data-theme',t);
+r.setAttribute('data-accent',A[p.accent]?p.accent:'brass');
+r.setAttribute('data-font',F[p.font]?p.font:'std');
+r.style.backgroundColor=BG[t];
+try{r.style.setProperty('color-scheme',t==='light'?'light':'dark')}catch(e){}
+}catch(e){}})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>教职工考勤 - 榮玲康胶队中小学办公室管理系统</title>
+    <!-- 主题首屏同步：必须在样式之前执行，避免先白后黑 -->
+    <script src="../assets/js/theme-boot.js"></script>
+    <script src="../assets/js/shell-cache.js"></script>
+    <link href="../assets/lib/bootstrap.min.css" rel="stylesheet">
+    <link href="../assets/lib/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/theme.css?v=20261205d" rel="stylesheet">
+    <link href="../assets/css/ds.css?v=20261204m" rel="stylesheet">
+    <style>
+        .ta-cell { width: 64px; font-size: 12.5px; padding: 3px 5px; text-align: center; }
+        .ta-cell-mini { width: 46px; font-size: 12.5px; padding: 3px 2px; text-align: center; }
+        .ta-unit { font-size: 12px; color: var(--ds-text-3); align-self: center; margin-right: 4px; }
+        .ta-cell-wide { width: 100px; font-size: 12px; padding: 3px 5px; }
+        .ta-score { font-weight: 700; background: var(--ds-bg-elev-2); }
+        .ta-name { white-space: nowrap; }
+        /* 姓名列给足宽度：列多时按比例分配会把姓名压到 40px，中文就逐字竖排 */
+        #taTable > thead > tr > th:nth-child(1), #taTable > tbody > tr > td:nth-child(1) { min-width: 44px; }
+        #taTable > thead > tr > th:nth-child(2), #taTable > tbody > tr > td:nth-child(2) { min-width: 104px; }
+        #taTable > thead > tr > th:nth-child(3), #taTable > tbody > tr > td:nth-child(3) { min-width: 48px; }
+        .dept-row { background: var(--ds-bg-elev-2); font-weight: 600; color: var(--ds-accent); text-align: left; }
+        .ta-head-sub { font-size: 11px; font-weight: 400; color: var(--ds-text-3); }
+        .ta-dual { display: flex; gap: 2px; justify-content: center; align-items: center; }
+    </style>
+    <script src="../assets/lib/xlsx.bundle.js"></script>
+    <link rel="icon" type="image/png" href="../tupian/xuexiaoLOGO.png">
+    <link href="../assets/css/legacy-shell.css" rel="stylesheet">
+    <script src="../assets/js/legacy-shell-boot.js"></script>
+</head>
+<body>
+<div id="sjTitleBar"><img class="sj-tb-logo" src="../办公室.png" alt=""><span class="sj-tb-brand">办公室管理系统</span><button type="button" class="sj-tb-btn" data-act="settings">设置</button><button type="button" class="sj-tb-btn" data-act="about" style="min-width:90px">关于应用</button><span class="sj-tb-spacer"></span><button type="button" class="sj-tb-btn sj-tb-win" data-act="min">—</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="max">□</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="close">✕</button></div>
+<div id="app"></div>
+<script>window.__sjGhostShell&&window.__sjGhostShell()</script>
+
+    <script src="../assets/lib/jquery.min.js"></script>
+    <script src="../assets/lib/bootstrap.bundle.min.js"></script>
+    <script src="../assets/js/common.js?v=20261213c"></script>
+<script src="../assets/js/sj-datepicker.js?v=20261204m"></script>
+<link href="../assets/css/sj-datepicker.css" rel="stylesheet">
+<script src="../assets/js/legacy-auth.js"></script>
+<script src="../assets/js/legacy-modals.js"></script>
+<script src="../assets/js/office-notice.js"></script>
+<script src="../assets/js/legacy-sysmodal.js"></script>
+<script src="../assets/js/legacy-dropdown.js"></script>
+<script src="../assets/js/legacy-import.js"></script>
+<script src="../assets/js/data-package.js?v=20261223"></script>
+<script src="../assets/js/quick-import.js"></script>
+<script src="../assets/js/import-hub.js"></script>
+
+    <script src="../assets/js/sj-datepicker.js?v=20261204m"></script>
+    <script src="../assets/js/excel-export.js?v=20261204m"></script>
+    <script src="../assets/js/layout.js?v=20261213c"></script>
+    <script src="../assets/js/theme-switcher.js?v=20261201"></script>
+    <script src="../assets/js/ui.js?v=20261201c"></script>
+
+<input type="file" id="taImportFile" accept=".xlsx,.xls" hidden>
+
+<script>
+SJ.onReady(function () {
+    if (!SJ.Auth.guard()) return;
+    var $content = Layout.render('evalAttendance', { title: '教职工考勤', breadcrumb: '系统首页 / 办公室 / 教职工考勤' });
+    $content.addClass('is-fill');
+    var esc = SJ.Utils.escape;
+    var term = SJ.Utils.getCurrentTerm() || (typeof SJ.Utils.defaultTerm === 'function' ? SJ.Utils.defaultTerm() : '');
+    var schoolName = (SJ.SCHOOL && SJ.SCHOOL.nameCN) || '';
+
+    // ========== 基础数据：涵盖全部教职工（含后勤，排除已离职） ==========
+    var teachers = [];
+    function loadTeachers() {
+        var list = SJ.Dao.listByTerm(SJ.KEYS.TEACHERS, state.term) || [];
+        // 兼容：教职工记录的学期字段缺失或与当前学期不一致时，回退到全部教职工，避免名单为空
+        if (!list.length) {
+            list = SJ.Dao.list(SJ.KEYS.TEACHERS) || [];
+            var seen = {};
+            list = list.filter(function (t) {
+                var k = (t.name || '') + '|' + (t.department || '');
+                if (seen[k]) return false;
+                seen[k] = 1;
+                return true;
+            });
+            if (typeof SJ.Utils.compareStaff === 'function') list.sort(SJ.Utils.compareStaff);
+        }
+        teachers = list.filter(function (t) { return !t.resign; });
+        buildDutyRoles();
+    }
+
+    // 文明班级仅班主任适用，文明宿舍仅当前学期舍长适用
+    var dutyRoles = { classroom: {}, dorm: {} };
+    function buildDutyRoles() {
+        dutyRoles = { classroom: {}, dorm: {} };
+        var byName = {};
+        teachers.forEach(function (t) {
+            byName[String(t.name || '').replace(/\s/g, '')] = t;
+            if (((t.position || '') + ' ' + (t.jobTitle || '')).indexOf('班主任') >= 0) dutyRoles.classroom[String(t.id)] = true;
+        });
+        (SJ.Dao.listByTerm(SJ.KEYS.CLASSES, state.term) || []).forEach(function (c) {
+            if (c.headTeacherId) dutyRoles.classroom[String(c.headTeacherId)] = true;
+            var t = byName[String(c.headTeacher || '').replace(/\s/g, '')];
+            if (t) dutyRoles.classroom[String(t.id)] = true;
+        });
+        (SJ.Dao.list('sj_dorm_room_cfg_v1') || []).forEach(function (c) {
+            if (!c || c.term !== state.term) return;
+            var ids = c.headTeacherIds && c.headTeacherIds.length ? c.headTeacherIds : (c.headTeacherId ? [c.headTeacherId] : []);
+            ids.forEach(function (id) { if (id) dutyRoles.dorm[String(id)] = true; });
+        });
+    }
+    function isClassroomEligible(teacherId) { return !!dutyRoles.classroom[String(teacherId)]; }
+    function isDormEligible(teacherId) { return !!dutyRoles.dorm[String(teacherId)]; }
+    function applyDutyEligibility(r, teacherId) {
+        if (!isClassroomEligible(teacherId)) { r.classroomWin = 0; r.classroomDirty = 0; }
+        if (!isDormEligible(teacherId)) { r.dormWin = 0; r.dormDirty = 0; }
+        return r;
+    }
+
+    // ========== 当前筛选状态 ==========
+    var state = { term: term, month: '' };
+    loadTeachers();
+
+    // 学期对应的考勤月份（按学校实际口径）：
+    // 第一学期 → 9、10、11、12、1 月；第二学期 → 3、4、5、6、7 月
+    function getTermMonths(termName) {
+        if (/第一学期/.test(termName || '')) return [9, 10, 11, 12, 1];
+        if (/第二学期/.test(termName || '')) return [3, 4, 5, 6, 7];
+        return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    }
+
+    // 可用月份 = 本学期月份范围 + 已有考勤数据中出现的月份（防止旧数据不可见）
+    function getAvailableMonths() {
+        var months = getTermMonths(state.term);
+        var list = SJ.Dao.listByTerm(SJ.KEYS.TEACHER_ATTENDANCE, state.term) || [];
+        list.forEach(function (r) {
+            var m = parseInt(r.month, 10);
+            if (m && months.indexOf(m) < 0) months.push(m);
+        });
+        return months;
+    }
+
+    // 某教师某月考勤记录
+    function getAttendRecs(month) {
+        var all = SJ.Dao.listByTerm(SJ.KEYS.TEACHER_ATTENDANCE, state.term) || [];
+        var map = {};
+        all.forEach(function (r) {
+            if (parseInt(r.month, 10) === month) map[r.teacherId] = r;
+        });
+        return map;
+    }
+
+    // 空数据守卫：无考勤数据时禁用导出/清除，模板不受影响
+    function updateActionGuard() {
+        var mode = $('#ta-export-mode').val() || 'all';
+        var months = mode === 'bymonth' ? getAvailableMonths() : (state.month ? [parseInt(state.month, 10)] : []);
+        var exportEmpty = !months.length || !months.some(function (m) {
+            return Object.keys(getAttendRecs(m)).length > 0;
+        });
+        var all = SJ.Dao.listByTerm(SJ.KEYS.TEACHER_ATTENDANCE, state.term) || [];
+        var clearEmpty = !state.month || !all.some(function (r) {
+            return parseInt(r.month, 10) === parseInt(state.month, 10);
+        });
+        SJ.Utils.emptyActionGuard(exportEmpty, ['#ta-btn-export'], []);
+        SJ.Utils.emptyActionGuard(clearEmpty, [], ['#ta-btn-clear']);
+    }
+
+    // ========== 页面骨架 ==========
+    $content.html(
+        '<p class="page-desc" style="display:none;">按月登记全校教职工出勤情况，用于工资表的考勤扣发核算</p>' +
+        '<div class="panel is-fill">' +
+          '<div class="panel-toolbar">' +
+            '<div class="search-box">' +
+              '<span class="count-info">按月查看</span>' +
+              '<div id="ta-month-tabs" class="search-box"></div>' +
+            '</div>' +
+            '<div class="btn-group-action">' +
+              '<span class="text-muted small" id="ta-autosave-status"></span>' +
+              '<select class="form-select form-select-sm" id="ta-export-mode" title="导出/模板方式：综合=当前月一个工作表；分工作表=本学期按月每月一个工作表">' +
+                '<option value="all">综合</option>' +
+                '<option value="bymonth">分工作表</option>' +
+              '</select>' +
+              '<button class="btn btn-outline-secondary btn-sm" id="ta-btn-template">下载模板</button>' +
+              '<button class="btn btn-outline-info btn-sm" id="ta-btn-import">导入Excel</button>' +
+              '<button class="btn btn-outline-success btn-sm" id="ta-btn-export">导出Excel</button>' +
+              '<button class="btn btn-outline-danger btn-sm" id="ta-btn-clear">清除本月</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="table-card">' +
+            '<table class="data-table" id="taTable">' +
+              '<thead>' +
+                '<tr>' +
+                  '<th style="width:var(--ds-col-w-40);">序号</th>' +
+                  '<th style="width:var(--ds-col-w-88);">工号</th>' +
+                  '<th style="width:var(--ds-col-w-90);">姓名</th>' +
+                  '<th style="width:var(--ds-col-w-50);">性别</th>' +
+                  '<th style="width:var(--ds-col-w-60);">出勤天数</th>' +
+                  '<th style="width:var(--ds-col-w-66);">迟到次数<div class="ta-head-sub">每次-0.3分</div></th>' +
+                  '<th style="width:var(--ds-col-w-66);">早退次数<div class="ta-head-sub">每次-0.3分</div></th>' +
+                  '<th style="width:var(--ds-col-w-132);">病假（天/节）<div class="ta-head-sub">天-0.5 / 节-0.05</div></th>' +
+                  '<th style="width:var(--ds-col-w-132);">事假（天/节）<div class="ta-head-sub">天-1 / 节-0.1</div></th>' +
+                  '<th style="width:var(--ds-col-w-132);">旷工（天/节）<div class="ta-head-sub">天-2 / 节-0.25</div></th>' +
+                  '<th style="width:var(--ds-col-w-66);">履职欠妥<div class="ta-head-sub">每次-1分</div></th>' +
+                  '<th style="width:var(--ds-col-w-66);">工作失误<div class="ta-head-sub">每次-1分</div></th>' +
+                  '<th style="width:var(--ds-col-w-72);" title="课堂迟到20分钟及以上（教学事故）">教学事故<div class="ta-head-sub">每次-1分</div></th>' +
+                  '<th style="width:var(--ds-col-w-72);" title="周例会无故请假">例会请假<div class="ta-head-sub">每次-0.5分</div></th>' +
+                  '<th style="width:var(--ds-col-w-66);">值周失误<div class="ta-head-sub">每次-0.5分</div></th>' +
+                  '<th style="width:var(--ds-col-w-60);" title="学校统一安排代课节数">代课<div class="ta-head-sub">每节+0.3分</div></th>' +
+                  '<th style="width:var(--ds-col-w-72);" title="值周工作到位">值周到位<div class="ta-head-sub">每次+0.3分</div></th>' +
+                  '<th style="width:var(--ds-col-w-60);" title="周末及节假日值班天数">值班<div class="ta-head-sub">每天+0.5分</div></th>' +
+                  '<th style="width:var(--ds-col-w-60);" title="全月全勤（无迟到/早退/旷工/事假/病假）填1">全勤<div class="ta-head-sub">+2分</div></th>' +
+                  '<th style="width:var(--ds-col-w-66);" title="教师未按规定穿着在岗制服（自动同步自值周登记，每次-0.3分）">在岗制服<div class="ta-head-sub">每次-0.3分</div></th>' +
+                  '<th style="width:var(--ds-col-w-96);" title="文明班级：值周登记每周评选一次，此列显示当月评上周数，自动同步自值周登记">文明班级<div class="ta-head-sub">评上次数（周）</div></th>' +
+                  '<th style="width:var(--ds-col-w-96);" title="文明宿舍：值周登记每周评选一次，此列显示当月评上周数，自动同步自值周登记">文明宿舍<div class="ta-head-sub">评上次数（周）</div></th>' +
+                  '<th class="ta-score" style="width:var(--ds-col-w-70);">板块加权<div class="ta-head-sub">满分15 / 15%（最低0分）</div></th>' +
+                  '<th style="min-width:var(--ds-col-w-140);">备注</th>' +
+                  '<th style="width:var(--ds-col-w-64);">操作</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody id="ta-body"><tr><td colspan="30" class="empty-tip">正在载入…</td></tr></tbody>' +
+            '</table>' +
+          '</div>' +
+
+        '</div>'
+    );
+
+    // ========== 月份按钮初始化（分月查看，与办公室管理系统一致） ==========
+    function refreshMonthSelect() {
+        var months = getAvailableMonths();
+        // 默认优先显示有考勤数据的月份；当月无数据时自动定位到本学期最近有数据的月份
+        if (!state.month || months.indexOf(parseInt(state.month, 10)) < 0) {
+            var nowM = new Date().getMonth() + 1;
+            var has = {};
+            (SJ.Dao.listByTerm(SJ.KEYS.TEACHER_ATTENDANCE, state.term) || []).forEach(function (r) {
+                has[parseInt(r.month, 10)] = true;
+            });
+            if (months.indexOf(nowM) >= 0 && has[nowM]) {
+                state.month = nowM;
+            } else {
+                var picked = 0;
+                for (var i = months.length - 1; i >= 0; i--) { if (has[months[i]]) { picked = months[i]; break; } }
+                state.month = picked || (months.indexOf(nowM) >= 0 ? nowM : months[0]);
+            }
+        }
+        var html = '';
+        months.forEach(function (m) {
+            var active = parseInt(state.month, 10) === m;
+            html += '<button type="button" class="btn btn-sm ' + (active ? 'btn-primary' : 'btn-outline-primary') +
+                ' ta-month-tab" data-month="' + m + '">' + m + '月</button>';
+        });
+        $('#ta-month-tabs').html(html);
+    }
+
+    $('#ta-month-tabs').off('click.taMonth').on('click.taMonth', '.ta-month-tab', function () {
+        state.month = parseInt($(this).attr('data-month'), 10) || '';
+        refreshMonthSelect();
+        loadMonthTable();
+    });
+    $('#ta-export-mode').on('change', updateActionGuard);
+
+    // 15分制计分（与「结果排名」attendDeduction 口径一致；天/节为互补关系；加分项抵扣扣分，0~15封顶）
+    // 文明班级已含校服/校卡/环境区，故这三项不再单独列列、不再单独扣分；在岗制服由值周登记单独同步
+    // 文明班级/文明宿舍：值周登记每周评选一次，考勤页只显示当月评上的次数（周）
+    function formatCivilMonthTimes(r, prefix) {
+        return parseInt(r[prefix + 'Win'], 10) || 0;
+    }
+
+    function calcScore(r) {
+        r = applyDutyEligibility(Object.assign({}, r), r.teacherId);
+        var n = function (v) { var x = parseFloat(v); return x > 0 ? x : 0; };
+        var s = 15
+            - 0.3 * n(r.lateTimes) - 0.3 * n(r.earlyTimes)
+            - 1.0 * n(r.personalDays) - 0.1 * n(r.personalPeriods)
+            - 0.5 * n(r.sickDays) - 0.05 * n(r.sickPeriods)
+            - 2.0 * n(r.absentTimes) - 0.25 * n(r.absentPeriods)
+            - 1.0 * n(r.dutyDeficiency) - 1.0 * n(r.workMistakes)
+            - 1.0 * n(r.teachAccident) - 0.5 * n(r.meetingLeave)
+            - 0.3 * n(r.workUniformCtrl) - 0.3 * n(r.classroomDirty)
+            + 0.3 * n(r.classroomWin) + 0.3 * n(r.dormWin) - 0.3 * n(r.dormDirty)
+            - 0.5 * n(r.weekDutyMistake)
+            + 0.3 * n(r.substitute) + 0.3 * n(r.weekDutyGood) + 0.5 * n(r.weekendDuty)
+            + 2.0 * n(r.fullAttend);
+        return Math.min(15, Math.max(0, Math.round(s * 100) / 100)); // 与考核排名口径一致：最低0分，不出现负分
+    }
+
+    // ========== 与「政教处·值周登记」双向同步 ==========
+    // 4 项不合格次数按月合计同步；文明班级按当月未达标周数同步；考勤修改后仅回写 4 项次数到值周登记
+    var SYNC_FIELDS = {
+        uniformCtrl: '校服',
+        cardCtrl: '校卡',
+        workUniformCtrl: '在岗制服',
+        envDirty: '环境区卫生'
+    };
+    // 文明班级/文明宿舍：值周登记按周判定，考勤按“评上周数/未评上周数”同步（评上+0.3、未评上-0.3）
+    var CLASSROOM_FIELD = 'classroomDirty';
+    var CLASSROOM_WIN_FIELD = 'classroomWin';
+    var DORM_ITEM_NAME = '文明宿舍';
+    var CLASSROOM_ITEM_NAME = '文明班级';
+    var DORM_DIRTY_FIELD = 'dormDirty';
+    var DORM_WIN_FIELD = 'dormWin';
+    var CLASSROOM_SUM_DIMS = ['环境区卫生', '两操', '纪律', '学生出勤', '校服', '校卡'];
+    var DORM_CHECK_DIMS = ['宿舍卫生', '内务整理', '就寝纪律', '安全用电'];
+    function termStartDate(termName) {
+        var m = String(termName || '').match(/(\d{4})\D+(\d{4})/);
+        var y = new Date().getFullYear();
+        if (m) y = /第一学期/.test(termName) ? parseInt(m[1], 10) : parseInt(m[2], 10);
+        if (/第二学期/.test(termName || '')) return new Date(y, 2, 1);
+        return new Date(y, 8, 1);
+    }
+    function weekMonth(termName, week) {
+        var d = new Date(termStartDate(termName).getTime() + (Math.max(1, parseInt(week, 10) || 1) - 1) * 7 * 86400000);
+        return d.getMonth() + 1;
+    }
+    function lastWeekOfMonth(termName, month) {
+        var last = 0;
+        for (var w = 1; w <= 20; w++) { if (weekMonth(termName, w) === month) last = w; }
+        return last || 1;
+    }
+    // 把本月考勤的 4 项次数与值周登记当月合计对齐：差值并入当月最后一周，避免覆盖其他周数据（文明班级/宿舍周评由值周登记决定，不回写）
+    function syncToWeekDuty(attList) {
+        var items = SJ.Dao.list(SJ.KEYS.TEACHER_EVAL_ITEMS) || [];
+        var nameKey = {};
+        Object.keys(SYNC_FIELDS).forEach(function (f) { nameKey[SYNC_FIELDS[f]] = f; });
+        var dims = {};   // 考勤字段 → 值周维度
+        items.forEach(function (it) {
+            if (!it || it.category !== '德育管理' || !nameKey[it.name]) return;
+            dims[nameKey[it.name]] = it;
+        });
+        if (!Object.keys(dims).length) return;
+        var month = parseInt(state.month, 10);
+        if (!month) return;
+        var recs = SJ.Dao.listByTerm(SJ.KEYS.TEACHER_EVAL_RECORDS, state.term) || [];
+        var rounds = SJ.Dao.listByTerm(SJ.KEYS.TEACHER_EVAL_ROUNDS, state.term) || [];
+        var active = null;
+        rounds.forEach(function (r) { if (!active && r.status === 'active') active = r; });
+        if (!active) active = rounds[rounds.length - 1] || null;
+        var lastWk = lastWeekOfMonth(state.term, month);
+        var changed = false;
+        (attList || []).forEach(function (rec) {
+            if (!rec || rec.term !== state.term || parseInt(rec.month, 10) !== month) return;
+            var mine = recs.filter(function (r) {
+                return r && r.teacherId === rec.teacherId && r.sectionKey === 'moral' && Number(r.sectionWeight) === 20;
+            });   // 仅取调整后（20分）的值周记录
+            // 同周多轮次以最后一条为准
+            var byWeek = {};
+            mine.forEach(function (r) { byWeek[parseInt(r.week, 10) || 1] = r; });
+            var ofMonth = [];
+            Object.keys(byWeek).forEach(function (w) {
+                if (weekMonth(state.term, parseInt(w, 10)) === month) ofMonth.push(byWeek[w]);
+            });
+            var sums = {};
+            ofMonth.forEach(function (r) {
+                Object.keys(dims).forEach(function (f) {
+                    var v = parseFloat(r.scores && r.scores[dims[f].id]);
+                    if (!isNaN(v)) sums[f] = (sums[f] || 0) + v;
+                });
+            });
+            var delta = {};
+            Object.keys(dims).forEach(function (f) {
+                var target = parseFloat(rec[f]); if (isNaN(target)) target = 0;
+                var d = Math.round((target - (sums[f] || 0)) * 100) / 100;
+                if (d !== 0) delta[f] = d;
+            });
+            if (!Object.keys(delta).length) return;
+            var targetRec = null;
+            ofMonth.forEach(function (r) {
+                if (!targetRec || (parseInt(r.week, 10) || 1) > (parseInt(targetRec.week, 10) || 1)) targetRec = r;
+            });
+            if (!targetRec) {
+                if (!active) return;
+                targetRec = {
+                    id: SJ.Utils.genId('TR'), term: state.term, roundId: active.id, teacherId: rec.teacherId,
+                    evaluator: '', week: lastWk, scores: {}, sectionWeight: 20, sectionKey: 'moral', remark: '', moral_total: 0
+                };
+                recs.push(targetRec);
+                ofMonth.push(targetRec);
+            }
+            targetRec.scores = targetRec.scores || {};
+            targetRec.week = targetRec.week || lastWk;
+            Object.keys(delta).forEach(function (f) {
+                var id = dims[f].id;
+                var old = parseFloat(targetRec.scores[id]); if (isNaN(old)) old = 0;
+                targetRec.scores[id] = Math.round(Math.max(0, old + delta[f]) * 100) / 100;
+            });
+            changed = true;
+        });
+        if (changed) SJ.Dao.save(SJ.KEYS.TEACHER_EVAL_RECORDS, recs);
+    }
+
+    // ========== 载入月度考勤表格（打开页面/切换月份按钮时自动执行） ==========
+    // 载入时把值周登记当月数据合并显示，避免未保存前显示空白、保存时误清零
+    function mergeWeekDutyCounts(recMap) {
+        var items = SJ.Dao.list(SJ.KEYS.TEACHER_EVAL_ITEMS) || [];
+        var nameKey = {};
+        Object.keys(SYNC_FIELDS).forEach(function (f) { nameKey[SYNC_FIELDS[f]] = f; });
+        var dims = {};
+        var clsDims = {};
+        var dormDims = {};
+        items.forEach(function (it) {
+            if (!it || it.category !== '德育管理') return;
+            if (nameKey[it.name]) dims[nameKey[it.name]] = it;
+            if (CLASSROOM_SUM_DIMS.indexOf(it.name) >= 0) clsDims[it.name] = it;
+            if (DORM_CHECK_DIMS.indexOf(it.name) >= 0) dormDims[it.name] = it;
+            if (it.name === DORM_ITEM_NAME) clsDims[DORM_ITEM_NAME] = it;
+            if (it.name === CLASSROOM_ITEM_NAME) clsDims[CLASSROOM_ITEM_NAME] = it;
+        });
+        if (!Object.keys(dims).length) return;
+        var month = parseInt(state.month, 10);
+        if (!month) return;
+        var byWeek = {};
+        (SJ.Dao.listByTerm(SJ.KEYS.TEACHER_EVAL_RECORDS, state.term) || []).forEach(function (r) {
+            if (!r || r.sectionKey !== 'moral' || Number(r.sectionWeight) !== 20) return;   // 仅取调整后（20分）的值周记录
+            byWeek[r.teacherId + '|' + (parseInt(r.week, 10) || 1)] = r;
+        });
+        var sums = {};
+        var bestClsByWeek = {};
+        Object.keys(byWeek).forEach(function (k) {
+            var parts = k.split('|');
+            if (weekMonth(state.term, parseInt(parts[1], 10)) !== month) return;
+            var r = byWeek[k];
+            var s = sums[parts[0]] || (sums[parts[0]] = {});
+            Object.keys(dims).forEach(function (f) {
+                var v = parseFloat(r.scores && r.scores[dims[f].id]);
+                if (!isNaN(v)) s[f] = (s[f] || 0) + v;
+            });
+            // 文明班级：按当周总分名次评选（最高分者评上），与值周登记右侧分值口径一致
+            var clsAny = false, clsScore = null;
+            var clsIt = clsDims[CLASSROOM_ITEM_NAME];
+            if (clsIt && r.scores && r.scores[clsIt.id] !== undefined && r.scores[clsIt.id] !== '') {
+                var csv = parseFloat(r.scores[clsIt.id]);
+                if (!isNaN(csv)) { clsScore = csv; clsAny = true; }
+            }
+            if (clsScore === null) {
+                var clsSum = 0, clsTotal = 0;
+                CLASSROOM_SUM_DIMS.forEach(function (n) {
+                    var it = clsDims[n]; if (!it) return;
+                    var raw = parseFloat(r.scores && r.scores[it.id]);
+                    if (isNaN(raw)) return;
+                    clsAny = true;
+                    clsTotal += parseFloat(it.maxScore) || 0;
+                    if (n === '环境区卫生' || n === '校服' || n === '校卡') clsSum += Math.max(0, (parseFloat(it.maxScore) || 0) - raw);
+                    else clsSum += raw;
+                });
+                if (clsAny && clsTotal) clsScore = clsSum / clsTotal * 100;
+            }
+            if (clsAny) {
+                s.clsFail = (s.clsFail || 0) + 1;   // 先按未评上计，名次最高者下方抵扣
+                var wkStr = String(parts[1]);
+                var bestC = bestClsByWeek[wkStr];
+                // ⚖️ 公平性修复：仅在班主任中排名，科任教师不参与文明班级评比
+                if (isClassroomEligible(parts[0])) {
+                    if (!bestC || (clsScore !== null && clsScore > bestC.score)) {
+                        bestClsByWeek[wkStr] = { score: clsScore === null ? -1 : clsScore, tid: parts[0] };
+                    }
+                }
+            }
+            // 文明宿舍：四项检查项当周均为满分 = 评上（与值周登记口径一致，不比较归一化后的汇总分）
+            var dAny = false, dOk = true;
+            DORM_CHECK_DIMS.forEach(function (n) {
+                var it = dormDims[n]; if (!it) return;
+                var raw = r.scores && r.scores[it.id];
+                if (raw === undefined || raw === null || raw === '') return;
+                var v = parseFloat(raw); if (isNaN(v)) return;
+                dAny = true;
+                if (v < (parseFloat(it.maxScore) || 0) - 0.001) dOk = false;
+            });
+            if (dAny) { if (dOk) s.dormWin = (s.dormWin || 0) + 1; else s.dormFail = (s.dormFail || 0) + 1; }
+        });
+        // 当周最高分者计为文明班级评上（同分只取一位）
+        Object.keys(bestClsByWeek).forEach(function (wk) {
+            var b = bestClsByWeek[wk];
+            if (!b || !b.tid || b.score < 0) return;
+            var s = sums[b.tid] || (sums[b.tid] = {});
+            s.clsFail = Math.max(0, (s.clsFail || 0) - 1);
+            s.clsWin = (s.clsWin || 0) + 1;
+        });
+        Object.keys(sums).forEach(function (tid) {
+            var rec = recMap[tid];
+            if (!rec) { rec = recMap[tid] = { teacherId: tid }; }
+            Object.keys(dims).forEach(function (f) {
+                var cur = parseFloat(rec[f]);
+                if (!(cur > 0) && sums[tid][f] > 0) rec[f] = Math.round(sums[tid][f] * 100) / 100;
+            });
+            if (!(parseFloat(rec[CLASSROOM_WIN_FIELD]) > 0) && sums[tid].clsWin > 0) rec[CLASSROOM_WIN_FIELD] = sums[tid].clsWin;
+            if (!(parseFloat(rec[CLASSROOM_FIELD]) > 0) && sums[tid].clsFail > 0) rec[CLASSROOM_FIELD] = sums[tid].clsFail;
+            if (!(parseFloat(rec[DORM_WIN_FIELD]) > 0) && sums[tid].dormWin > 0) rec[DORM_WIN_FIELD] = sums[tid].dormWin;
+            if (!(parseFloat(rec[DORM_DIRTY_FIELD]) > 0) && sums[tid].dormFail > 0) rec[DORM_DIRTY_FIELD] = sums[tid].dormFail;
+            applyDutyEligibility(rec, tid);
+        });
+    }
+
+    function loadMonthTable() {
+        try {
+            _loadMonthTableCore();
+        } catch (e) {
+            console.error('[考勤] 载入失败', e);
+            $('#ta-body').html('<tr><td colspan="30" class="empty-tip">载入失败：' + esc(e && e.message ? e.message : e) + '</td></tr>');
+        }
+    }
+    function _loadMonthTableCore() {
+        state.term = SJ.Utils.getCurrentTerm() || state.term;
+        buildDutyRoles();
+        state.month = parseInt(state.month, 10) || '';
+        if (!state.month) { updateActionGuard(); return; }
+        updateActionGuard();
+
+        var recMap = getAttendRecs(state.month);
+        mergeWeekDutyCounts(recMap);
+        if (teachers.length === 0) {
+            $('#ta-body').html('<tr><td colspan="30" class="empty-tip">本学期暂无教职工，请先在「教职工名册」中添加</td></tr>');
+            return;
+        }
+
+        var rows = '';
+        var curDept = '';
+        var seq = 1;
+        teachers.forEach(function (t) {
+            var dept = t.department || '未分配部门';
+            if (dept !== curDept) {
+                curDept = dept;
+                // 部门汇总行
+                var deptTeachers = teachers.filter(function (x) { return (x.department || '未分配部门') === dept; });
+                // 部门汇总逻辑：先渲染教师行，最后追加汇总行（简化做法不在这里嵌入）
+            }
+            var rec = recMap[t.id];
+            var r = rec || {};
+            // 未登记的行不显示分数（留空）；已保存记录才计算板块加权
+            var sc = rec ? calcScore(r) : '';
+            rows += '<tr data-teacher="' + t.id + '">' +
+                '<td>' + (seq++) + '</td>' +
+                '<td class="col-code" style="font-variant-numeric:tabular-nums;color:var(--ds-text-2);">' + esc(t.teacherNo || '—') + '</td>' +
+                '<td class="ta-name"><b>' + esc(t.name || '') + '</b></td>' +
+                '<td>' + esc(t.gender || '') + '</td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" value="' + esc(r.attendDays !== undefined ? r.attendDays : '') + '" data-field="attendDays"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" value="' + esc(r.lateTimes !== undefined ? r.lateTimes : '') + '" data-field="lateTimes"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" value="' + esc(r.earlyTimes !== undefined ? r.earlyTimes : '') + '" data-field="earlyTimes"></td>' +
+                '<td><div class="ta-dual">' +
+                    '<input type="number" class="form-control ta-cell-mini ta-f" min="0" max="31" title="病假天数" value="' + esc(r.sickDays !== undefined ? r.sickDays : '') + '" data-field="sickDays"><span class="ta-unit">天</span>' +
+                    '<input type="number" class="form-control ta-cell-mini ta-f" min="0" max="99" title="病假节数（不满一天的零散课时）" value="' + esc(r.sickPeriods !== undefined ? r.sickPeriods : '') + '" data-field="sickPeriods"><span class="ta-unit">节</span>' +
+                '</div></td>' +
+                '<td><div class="ta-dual">' +
+                    '<input type="number" class="form-control ta-cell-mini ta-f" min="0" max="31" title="事假天数" value="' + esc(r.personalDays !== undefined ? r.personalDays : '') + '" data-field="personalDays"><span class="ta-unit">天</span>' +
+                    '<input type="number" class="form-control ta-cell-mini ta-f" min="0" max="99" title="事假节数（不满一天的零散课时）" value="' + esc(r.personalPeriods !== undefined ? r.personalPeriods : '') + '" data-field="personalPeriods"><span class="ta-unit">节</span>' +
+                '</div></td>' +
+                '<td><div class="ta-dual">' +
+                    '<input type="number" class="form-control ta-cell-mini ta-f" min="0" max="31" title="旷工天数" value="' + esc(r.absentTimes !== undefined ? r.absentTimes : '') + '" data-field="absentTimes"><span class="ta-unit">天</span>' +
+                    '<input type="number" class="form-control ta-cell-mini ta-f" min="0" max="99" title="旷课节数（不满一天按节计）" value="' + esc(r.absentPeriods !== undefined ? r.absentPeriods : '') + '" data-field="absentPeriods"><span class="ta-unit">节</span>' +
+                '</div></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" value="' + esc(r.dutyDeficiency !== undefined ? r.dutyDeficiency : '') + '" data-field="dutyDeficiency"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" value="' + esc(r.workMistakes !== undefined ? r.workMistakes : '') + '" data-field="workMistakes"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" title="课堂迟到20分钟及以上（教学事故）" value="' + esc(r.teachAccident !== undefined ? r.teachAccident : '') + '" data-field="teachAccident"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" title="周例会无故请假" value="' + esc(r.meetingLeave !== undefined ? r.meetingLeave : '') + '" data-field="meetingLeave"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" value="' + esc(r.weekDutyMistake !== undefined ? r.weekDutyMistake : '') + '" data-field="weekDutyMistake"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="99" title="代课节数" value="' + esc(r.substitute !== undefined ? r.substitute : '') + '" data-field="substitute"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" title="值周工作到位" value="' + esc(r.weekDutyGood !== undefined ? r.weekDutyGood : '') + '" data-field="weekDutyGood"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="31" title="周末及节假日值班天数" value="' + esc(r.weekendDuty !== undefined ? r.weekendDuty : '') + '" data-field="weekendDuty"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="1" title="全月全勤填1" value="' + esc(r.fullAttend !== undefined ? r.fullAttend : '') + '" data-field="fullAttend"></td>' +
+                '<td><input type="number" class="form-control ta-cell ta-f" min="0" max="99" title="教师未按规定穿着在岗制服（每次-0.3分，自动同步自值周登记）" value="' + esc(r.workUniformCtrl !== undefined ? r.workUniformCtrl : '') + '" data-field="workUniformCtrl"></td>' +
+                (isClassroomEligible(t.id)
+                    ? '<td style="min-width:var(--ds-col-w-90);text-align:center;font-weight:700;" title="值周登记每周评选一次：此列显示当月评上周数"><input type="hidden" class="ta-f" value="' + esc(r.classroomWin !== undefined ? r.classroomWin : '') + '" data-field="classroomWin"><input type="hidden" class="ta-f" value="' + esc(r.classroomDirty !== undefined ? r.classroomDirty : '') + '" data-field="classroomDirty">' + formatCivilMonthTimes(r, 'classroom') + '</td>'
+                    : '<td class="text-muted" title="仅班主任参与文明班级评比">—</td>') +
+                (isDormEligible(t.id)
+                    ? '<td style="min-width:var(--ds-col-w-90);text-align:center;font-weight:700;" title="值周登记每周评选一次：此列显示当月评上周数"><input type="hidden" class="ta-f" value="' + esc(r.dormWin !== undefined ? r.dormWin : '') + '" data-field="dormWin"><input type="hidden" class="ta-f" value="' + esc(r.dormDirty !== undefined ? r.dormDirty : '') + '" data-field="dormDirty">' + formatCivilMonthTimes(r, 'dorm') + '</td>'
+                    : '<td class="text-muted" title="仅宿舍长参与文明宿舍评比">—</td>') +
+                '<td class="ta-score col-num">' + sc + '</td>' +
+                '<td><input type="text" class="form-control ta-cell-wide" value="' + esc(r.remark || '') + '" data-field="remark"></td>' +
+                '<td><button type="button" class="btn btn-outline-danger btn-sm ta-btn-del" data-id="' + t.id + '" title="从系统中删除该教师（含考勤记录）"><i class="bi bi-trash3"></i></button></td>' +
+            '</tr>';
+        });
+        $('#ta-body').html(rows);
+    }
+
+    // 输入实时计算当月得分（15分扣分制，与结果排名口径一致）
+    $('#ta-body').off('input change', '.ta-f').on('input', '.ta-f', function () {
+        var $tr = $(this).closest('tr');
+        var raw = function (f) { return $.trim(String($tr.find('[data-field="' + f + '"]').val() || '')); };
+        var v = function (f) { var n = parseInt(raw(f), 10); return isNaN(n) || n < 0 ? 0 : n; };
+        // 全部考勤项都清空时，分数也清空（视为未登记，不默认满分）
+        var fields = ['attendDays', 'lateTimes', 'earlyTimes', 'personalDays', 'personalPeriods', 'sickDays', 'sickPeriods', 'absentTimes', 'absentPeriods', 'dutyDeficiency', 'workMistakes', 'teachAccident', 'meetingLeave', 'workUniformCtrl', 'weekDutyMistake', 'classroomWin', 'classroomDirty', 'dormWin', 'dormDirty', 'substitute', 'weekDutyGood', 'weekendDuty', 'fullAttend'];
+        var allEmpty = true;
+        for (var i = 0; i < fields.length; i++) {
+            if (raw(fields[i]) !== '') { allEmpty = false; break; }
+        }
+        if (allEmpty) { $tr.find('.ta-score').text(''); return; }
+        var rec = { teacherId: $tr.data('teacher') };
+        fields.forEach(function (f) { rec[f] = v(f); });
+        var _sc = calcScore(rec);
+        $tr.find('.ta-score').text(_sc).css('color', _sc < 0 ? 'var(--ds-danger)' : '');
+    }).on('change', '.ta-f', function () {
+        var max = parseFloat($(this).attr('max')) || 99;
+        var n = parseInt($(this).val(), 10);
+        if (!isNaN(n)) { $(this).val(Math.min(max, Math.max(0, n))); }
+        $(this).trigger('input');
+        saveAttendance();
+    });
+    $('#ta-body').on('change', '.ta-cell-wide', function () { saveAttendance(); });
+
+    // 删除教师：从系统中移除该教师（全部学期）及其全部考勤记录
+    $('#ta-body').on('click', '.ta-btn-del', function () {
+        var id = String($(this).attr('data-id') || '');
+        var t = null;
+        teachers.forEach(function (x) { if (String(x.id) === id) t = x; });
+        if (!t) return;
+        SJ.Utils.confirm('确认从系统中删除教师「' + (t.name || '') + '」吗？\n\n⚠ 将删除该教师在各学期的名册记录及其全部考勤记录，不可恢复。\n如只是离岗，建议在「教职工名册」中勾选“离职”。', function () {
+            SJ.AdminGuard.requireAuth('删除教师', function () {
+                var tNo = String(t.teacherNo || '').trim();
+                var ids = {}; ids[id] = 1;
+                var all = SJ.Dao.list(SJ.KEYS.TEACHERS) || [];
+                var kept = [];
+                all.forEach(function (x) {
+                    var same = String(x.id) === id || (tNo && String(x.teacherNo || '').trim() === tNo);
+                    if (same) { ids[String(x.id)] = 1; } else { kept.push(x); }
+                });
+                SJ.Dao.save(SJ.KEYS.TEACHERS, kept);
+                var att = SJ.Dao.list(SJ.KEYS.TEACHER_ATTENDANCE) || [];
+                att = att.filter(function (r) { return !ids[String(r.teacherId)]; });
+                SJ.Dao.save(SJ.KEYS.TEACHER_ATTENDANCE, att);
+                loadTeachers();
+                loadMonthTable();
+                SJ.Utils.alert('已删除教师「' + (t.name || '') + '」及其考勤记录', 'success');
+            });
+        });
+    });
+
+
+
+    // ========== 自动保存考勤 ==========
+    function saveAttendance() {
+        if (!state.month) return;
+        var $rows = $('#ta-body tr[data-teacher]');
+        if ($rows.length === 0) return;
+        var saveTerm = state.term;
+        var saveMonth = state.month;
+        $('#ta-autosave-status').text('正在自动保存…').css('color', 'var(--ds-text-3)');
+
+        SJ.AdminGuard.requireAuth('保存教师考勤', function () {
+            var all = SJ.Dao.list(SJ.KEYS.TEACHER_ATTENDANCE) || [];
+            // 剔除本学期 + 本月份旧记录
+            all = all.filter(function (r) { return !(r.term === saveTerm && parseInt(r.month, 10) === saveMonth); });
+
+            var saved = 0;
+            $rows.each(function () {
+                var teacherId = $(this).data('teacher');
+                var row = {
+                    id: SJ.Utils.genId('TA'),
+                    term: saveTerm,
+                    month: saveMonth,
+                    teacherId: teacherId,
+                    attendDays: parseInt($(this).find('[data-field="attendDays"]').val(), 10) || 0,
+                    lateTimes: parseInt($(this).find('[data-field="lateTimes"]').val(), 10) || 0,
+                    earlyTimes: parseInt($(this).find('[data-field="earlyTimes"]').val(), 10) || 0,
+                    sickDays: parseInt($(this).find('[data-field="sickDays"]').val(), 10) || 0,
+                    sickPeriods: parseInt($(this).find('[data-field="sickPeriods"]').val(), 10) || 0,
+                    personalDays: parseInt($(this).find('[data-field="personalDays"]').val(), 10) || 0,
+                    personalPeriods: parseInt($(this).find('[data-field="personalPeriods"]').val(), 10) || 0,
+                    absentTimes: parseInt($(this).find('[data-field="absentTimes"]').val(), 10) || 0,
+                    absentPeriods: parseInt($(this).find('[data-field="absentPeriods"]').val(), 10) || 0,
+                    dutyDeficiency: parseInt($(this).find('[data-field="dutyDeficiency"]').val(), 10) || 0,
+                    workMistakes: parseInt($(this).find('[data-field="workMistakes"]').val(), 10) || 0,
+                    teachAccident: parseInt($(this).find('[data-field="teachAccident"]').val(), 10) || 0,
+                    meetingLeave: parseInt($(this).find('[data-field="meetingLeave"]').val(), 10) || 0,
+                    workUniformCtrl: parseInt($(this).find('[data-field="workUniformCtrl"]').val(), 10) || 0,
+                    weekDutyMistake: parseInt($(this).find('[data-field="weekDutyMistake"]').val(), 10) || 0,
+                    classroomWin: parseInt($(this).find('[data-field="classroomWin"]').val(), 10) || 0,
+                    classroomDirty: parseInt($(this).find('[data-field="classroomDirty"]').val(), 10) || 0,
+                    dormWin: parseInt($(this).find('[data-field="dormWin"]').val(), 10) || 0,
+                    dormDirty: parseInt($(this).find('[data-field="dormDirty"]').val(), 10) || 0,
+                    substitute: parseInt($(this).find('[data-field="substitute"]').val(), 10) || 0,
+                    weekDutyGood: parseInt($(this).find('[data-field="weekDutyGood"]').val(), 10) || 0,
+                    weekendDuty: parseInt($(this).find('[data-field="weekendDuty"]').val(), 10) || 0,
+                    fullAttend: parseInt($(this).find('[data-field="fullAttend"]').val(), 10) || 0,
+                    remark: $.trim($(this).find('[data-field="remark"]').val())
+                };
+                applyDutyEligibility(row, teacherId);
+                // 至少有一项非零才保存空行（全部为0也可以保存，表示全勤确认）
+                all.push(row);
+                saved++;
+            });
+            SJ.Dao.save(SJ.KEYS.TEACHER_ATTENDANCE, all);
+            syncToWeekDuty(all);   // 5 项次数回写「政教处·值周登记」对应月份
+            updateActionGuard();
+            if (state.term === saveTerm && state.month === saveMonth) {
+                var now = new Date();
+                var time = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ':' + ('0' + now.getSeconds()).slice(-2);
+                $('#ta-autosave-status').text('已自动保存 ' + saved + ' 人 · ' + time).css('color', 'var(--ds-ok)');
+            }
+        });
+    }
+
+
+    // 清除本学期本月考勤记录
+    $('#ta-btn-clear').on('click', function () {
+        if (!state.month) { SJ.Utils.alert('请先载入考勤数据'); return; }
+        var all = SJ.Dao.list(SJ.KEYS.TEACHER_ATTENDANCE) || [];
+        var matchCount = all.filter(function (r) {
+            return r.term === state.term && parseInt(r.month, 10) === state.month;
+        }).length;
+        if (matchCount === 0) { SJ.Utils.alert(SJ.Utils.termLabel(state.term) + ' ' + state.month + ' 月暂无考勤记录，无需清除'); return; }
+        SJ.Utils.confirm('确认清除 ' + SJ.Utils.termLabel(state.term) + ' ' + state.month + ' 月的 ' + matchCount + ' 条考勤记录吗？\n\n⚠ 此操作将直接删除，不可恢复！', function () {
+            SJ.AdminGuard.requireAuth('清除考勤记录', function () {
+                var remain = all.filter(function (r) {
+                    return !(r.term === state.term && parseInt(r.month, 10) === state.month);
+                });
+                SJ.Dao.save(SJ.KEYS.TEACHER_ATTENDANCE, remain);
+                loadMonthTable();
+                SJ.Utils.alert('✅ 已清除 ' + matchCount + ' 条考勤记录', 'success');
+            });
+        });
+    });
+
+    // ========== Excel 导出 / 模板 ==========
+    function safeSheetName(name) {
+        var s = String(name || 'Sheet1').replace(/[:\\\/\?\*\[\]]/g, '_');
+        return s.length > 31 ? s.substring(0, 31) : s;
+    }
+
+    // 样式与「学杂费管理」导出对齐：等线字体、20号红标题、14号表头/数据、
+    // 细黑表格线、表头浅蓝底、水平垂直居中；行高 34/25/28，打印 A4 横向按宽缩放
+    function makeSheet(aoa, colCount) {
+        // 落款：空一行 → 签字行 → 校名一行、制表日期一行
+        var _now = new Date();
+        var _dateStr = _now.getFullYear() + '年' + (_now.getMonth() + 1) + '月' + _now.getDate() + '日';
+        aoa.push(new Array(colCount).fill(''));
+        var _sigColB = 4, _sigColBEnd = Math.min(6, colCount - 1);
+        var _sigRow = new Array(colCount).fill('');
+        _sigRow[0] = '部门主管签字：';
+        _sigRow[_sigColB] = '核实人员签字：';
+        aoa.push(_sigRow);
+        var _schoolRow = new Array(colCount).fill(''); _schoolRow[0] = schoolName;
+        var _dateRow = new Array(colCount).fill(''); _dateRow[0] = _dateStr;
+        aoa.push(_schoolRow);
+        aoa.push(_dateRow);
+
+        var ws = XLSX.utils.aoa_to_sheet(aoa);
+        // 两行表头：病假/事假/旷工横向合并两列，其余列纵向合并 r1-r2
+        var _headMerges = [];
+        for (var _hm = 0; _hm < colCount; _hm++) {
+            if (_hm === 8 || _hm === 10 || _hm === 12) _headMerges.push({ s: { r: 1, c: _hm }, e: { r: 1, c: _hm + 1 } });
+            else if (_hm === 9 || _hm === 11 || _hm === 13) { /* 被左列合并 */ }
+            else _headMerges.push({ s: { r: 1, c: _hm }, e: { r: 2, c: _hm } });
+        }
+        ws['!merges'] = [
+            { s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } }
+        ].concat(_headMerges, [
+            // 签字行：A:D 部门主管 / E:G 核实人员
+            { s: { r: aoa.length - 3, c: 0 }, e: { r: aoa.length - 3, c: 3 } },
+            { s: { r: aoa.length - 3, c: _sigColB }, e: { r: aoa.length - 3, c: _sigColBEnd } },
+            // 落款两行整行合并（右对齐）
+            { s: { r: aoa.length - 2, c: 0 }, e: { r: aoa.length - 2, c: colCount - 1 } },
+            { s: { r: aoa.length - 1, c: 0 }, e: { r: aoa.length - 1, c: colCount - 1 } }
+        ]);
+
+        // 列宽按内容自适应（中文按2字符宽，含14号字体余量）
+        var _w = [];
+        for (var _c = 0; _c < colCount; _c++) _w.push(8);
+        aoa.forEach(function (row, ri) {
+            if (ri === 0 || ri >= aoa.length - 4) return; // 标题/落款不参与
+            row.forEach(function (v, ci) {
+                var s = String(v === null || v === undefined ? '' : v);
+                var w = 0;
+                for (var i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? 2 : 1;
+                w = w * 1.3 + 4;
+                if (w > _w[ci]) _w[ci] = w;
+            });
+        });
+        ws['!cols'] = _w.map(function (w) { return { wch: Math.min(40, Math.max(8, Math.round(w))) }; });
+        ws['!freeze'] = { xSplit: '0', ySplit: '3', topLeftCell: 'A4', activePane: 'bottomLeft', state: 'frozen' };
+
+        var _thin = {
+            top:    { style: 'thin', color: { rgb: '00000000' } },
+            bottom: { style: 'thin', color: { rgb: '00000000' } },
+            left:   { style: 'thin', color: { rgb: '00000000' } },
+            right:  { style: 'thin', color: { rgb: '00000000' } }
+        };
+        var _center = { horizontal: 'center', vertical: 'center', wrapText: true };
+        var _left   = { horizontal: 'left',   vertical: 'center', wrapText: true };
+        var _stTitle = { font: { bold: true, name: '等线', sz: 20, color: { rgb: '00D32F2F' } }, alignment: _center };
+        var _stHead  = { font: { bold: true, name: '等线', sz: 14 },
+                         fill: { patternType: 'solid', fgColor: { rgb: '00D9E1F2' } },
+                         alignment: _center, border: _thin };
+        var _stData  = { font: { name: '等线', sz: 14 }, alignment: _center, border: _thin };
+        var _stDataLeft = { font: { name: '等线', sz: 14 }, alignment: _left, border: _thin };
+        var _stDataRight = { font: { name: '等线', sz: 14 }, alignment: { horizontal: 'right', vertical: 'center' }, border: _thin };
+        var _footStart = aoa.length - 4;
+        for (var _rr = 0; _rr < aoa.length; _rr++) {
+            for (var _cc = 0; _cc < colCount; _cc++) {
+                var _ad = XLSX.utils.encode_cell({ r: _rr, c: _cc });
+                if (!ws[_ad]) ws[_ad] = { t: 's', v: '' };
+                if (_rr === 0) {
+                    ws[_ad].s = _stTitle;
+                } else if (_rr <= 2) {
+                    ws[_ad].s = _stHead;
+                } else if (_rr >= _footStart) {
+                    // 签字行（14号左对齐）/ 落款校名与日期（16号右对齐）：不加表格线
+                    var _isFoot = _rr >= aoa.length - 2;
+                    ws[_ad].s = { font: { bold: true, name: '等线', sz: _isFoot ? 16 : 14 },
+                                  alignment: { horizontal: _isFoot ? 'right' : 'left', vertical: 'center' } };
+                } else {
+                    // 数据行：备注列左对齐，天/节数字列(8-13)靠右，其余居中
+                    ws[_ad].s = (_cc === colCount - 1) ? _stDataLeft : ((_cc >= 8 && _cc <= 13) ? _stDataRight : _stData);
+                }
+            }
+        }
+        ws['!rows'] = [];
+        for (var _hr = 0; _hr < aoa.length; _hr++) {
+            ws['!rows'].push({ hpt: _hr === 0 ? 34 : (_hr >= aoa.length - 2 ? 28 : 25) });
+        }
+        ws['!pageSetup'] = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 };
+        ws['!printHeader'] = '2:3';
+        ws['!margins'] = { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 };
+        return ws;
+    }
+
+    var TA_COLS = [
+        { text: '序号', key: 'seq' },
+        { text: '姓名', key: 'name' },
+        { text: '性别', key: 'gender' },
+        { text: '出勤天数', key: 'attendDays' },
+        { text: '迟到次数', key: 'lateTimes' },
+        { text: '早退次数', key: 'earlyTimes' },
+        { text: '病假天数', key: 'sickDays' },
+        { text: '病假节数', key: 'sickPeriods' },
+        { text: '事假天数', key: 'personalDays' },
+        { text: '事假节数', key: 'personalPeriods' },
+        { text: '旷工天数', key: 'absentTimes' },
+        { text: '旷课节数', key: 'absentPeriods' },
+        { text: '履职欠妥', key: 'dutyDeficiency' },
+        { text: '工作失误', key: 'workMistakes' },
+        { text: '教学事故', key: 'teachAccident' },
+        { text: '例会请假', key: 'meetingLeave' },
+        { text: '值周失误', key: 'weekDutyMistake' },
+        { text: '代课', key: 'substitute' },
+        { text: '值周到位', key: 'weekDutyGood' },
+        { text: '值班', key: 'weekendDuty' },
+        { text: '全勤', key: 'fullAttend' },
+        { text: '在岗制服', key: 'workUniformCtrl' },
+        { text: '文明班级评上周数', key: 'classroomWin' },
+        { text: '文明班级未评上周数', key: 'classroomDirty' },
+        { text: '文明宿舍评上周数', key: 'dormWin' },
+        { text: '文明宿舍未评上周数', key: 'dormDirty' },
+        { text: '备注', key: 'remark' }
+    ];
+
+    // 下载模板
+    $('#ta-btn-template').on('click', function () {
+        if (!window.XLSX) { SJ.Utils.alert('导出库未加载，请刷新'); return; }
+        if (!state.month) { state.month = new Date().getMonth() + 1; }
+        var mode = $('#ta-export-mode').val() || 'all';
+        var months = mode === 'bymonth' ? getAvailableMonths() : [state.month];
+
+        // 生成某个月的模板工作表（预填全体教职工，考勤列留空）
+        function tplSheet(month) {
+            var aoa = [[ExcelExport.buildExportTitle(state.term, month + '月教职工考勤汇总')]];
+            // 两行表头：主表头（病假/事假/旷工合并两列）+ 子表头（天|节）
+        aoa.push(TA_COLS.map(function (c, i) {
+            if (i === 8) return '病假'; if (i === 10) return '事假'; if (i === 12) return '旷工';
+            if (i === 9 || i === 11 || i === 13) return null;
+            return c.text;
+        }));
+        aoa.push(TA_COLS.map(function (c, i) {
+            if (i === 8 || i === 10 || i === 12) return '天';
+            if (i === 9 || i === 11 || i === 13) return '节';
+            return null;
+        }));
+            teachers.forEach(function (t, idx) {
+                aoa.push([
+                    idx + 1,
+                    t.name || '',
+                    t.gender || '',
+                    '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''
+                ]);
+            });
+            return makeSheet(aoa, TA_COLS.length);
+        }
+
+        try {
+            var wb = XLSX.utils.book_new();
+            months.forEach(function (m) {
+                XLSX.utils.book_append_sheet(wb, tplSheet(m), safeSheetName(m + '月'));
+            });
+            var wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+            var blob = new Blob([wbout], { type: 'application/octet-stream' });
+            var fname = mode === 'bymonth'
+                ? ExcelExport.makeFileName(state.term, '教职工考勤', '模板')
+                : ExcelExport.makeFileName(state.term, state.month + '月教职工考勤', '模板');
+            SJ.FileSaver.save(blob, fname);
+            SJ.Utils.alert('模板已下载', 'success');
+        } catch (e) {
+            SJ.Utils.alert('生成模板失败：' + (e && e.message ? e.message : e));
+        }
+    });
+
+    // 导出当前月度考勤
+    $('#ta-btn-export').on('click', function () {
+        if (!state.month) { SJ.Utils.alert('请先载入考勤数据'); return; }
+        if (!window.XLSX) { SJ.Utils.alert('导出库未加载，请刷新'); return; }
+        var mode = $('#ta-export-mode').val() || 'all';
+        var months = mode === 'bymonth' ? getAvailableMonths() : [state.month];
+        // 所导出月份均无考勤记录时禁止导出空表（模板下载不受影响）
+        var hasData = months.some(function (m) {
+            return Object.keys(getAttendRecs(m)).length > 0;
+        });
+        if (!hasData) { SJ.Utils.alert('当前范围暂无考勤数据，无法导出', 'warning'); return; }
+
+        // 生成某个月的导出工作表
+        function exportSheet(month) {
+            var recMap = getAttendRecs(month);
+            var aoa = [[ExcelExport.buildExportTitle(state.term, month + '月教职工考勤汇总')]];
+            // 两行表头：主表头（病假/事假/旷工合并两列）+ 子表头（天|节）
+        aoa.push(TA_COLS.map(function (c, i) {
+            if (i === 8) return '病假'; if (i === 10) return '事假'; if (i === 12) return '旷工';
+            if (i === 9 || i === 11 || i === 13) return null;
+            return c.text;
+        }));
+        aoa.push(TA_COLS.map(function (c, i) {
+            if (i === 8 || i === 10 || i === 12) return '天';
+            if (i === 9 || i === 11 || i === 13) return '节';
+            return null;
+        }));
+            teachers.forEach(function (t, idx) {
+                var r = recMap[t.id] || {};
+                aoa.push([
+                    idx + 1,
+                    t.name || '',
+                    t.gender || '',
+                    r.attendDays !== undefined ? r.attendDays : '',
+                    r.lateTimes !== undefined ? r.lateTimes : '',
+                    r.earlyTimes !== undefined ? r.earlyTimes : '',
+                    r.sickDays !== undefined ? r.sickDays : '',
+                    r.sickPeriods !== undefined ? r.sickPeriods : '',
+                    r.personalDays !== undefined ? r.personalDays : '',
+                    r.personalPeriods !== undefined ? r.personalPeriods : '',
+                    r.absentTimes !== undefined ? r.absentTimes : '',
+                    r.absentPeriods !== undefined ? r.absentPeriods : '',
+                    r.dutyDeficiency !== undefined ? r.dutyDeficiency : '',
+                    r.workMistakes !== undefined ? r.workMistakes : '',
+                    r.teachAccident !== undefined ? r.teachAccident : '',
+                    r.meetingLeave !== undefined ? r.meetingLeave : '',
+                    r.workUniformCtrl !== undefined ? r.workUniformCtrl : '',
+                    r.weekDutyMistake !== undefined ? r.weekDutyMistake : '',
+                    isClassroomEligible(t.id) && r.classroomDirty !== undefined ? r.classroomDirty : '',
+                    r.substitute !== undefined ? r.substitute : '',
+                    r.weekDutyGood !== undefined ? r.weekDutyGood : '',
+                    r.weekendDuty !== undefined ? r.weekendDuty : '',
+                    r.fullAttend !== undefined ? r.fullAttend : '',
+                    r.remark || ''
+                ]);
+            });
+            return makeSheet(aoa, TA_COLS.length);
+        }
+
+        try {
+            var wb = XLSX.utils.book_new();
+            months.forEach(function (m) {
+                XLSX.utils.book_append_sheet(wb, exportSheet(m), safeSheetName(m + '月'));
+            });
+            var wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+            var blob = new Blob([wbout], { type: 'application/octet-stream' });
+            var fname = mode === 'bymonth'
+                ? ExcelExport.makeFileName(state.term, '教职工考勤', '导出')
+                : ExcelExport.makeFileName(state.term, state.month + '月教职工考勤', '导出');
+            SJ.FileSaver.save(blob, fname);
+            SJ.Utils.alert('导出成功', 'success');
+        } catch (e) {
+            SJ.Utils.alert('导出失败：' + (e && e.message ? e.message : e));
+        }
+    });
+
+    // 导入
+    $('#ta-btn-import').on('click', function () {
+        $('#taImportFile').val('').click();
+    });
+
+    $('#taImportFile').on('change', function () {
+        var file = this.files[0];
+        if (!file) return;
+        var headerMap = {
+            '序号': 'seq',
+            '部门': 'department', '所在部门': 'department',
+            '姓名': 'name', '教师姓名': 'name',
+            '工号': 'teacherNo', '教师工号': 'teacherNo',
+            '性别': 'gender',
+            '出勤天数': 'attendDays', '出勤': 'attendDays',
+            '迟到次数': 'lateTimes', '迟到': 'lateTimes',
+            '早退次数': 'earlyTimes', '早退': 'earlyTimes',
+            '病假天数': 'sickDays', '病假': 'sickDays',
+            '病假节数': 'sickPeriods', '病假节': 'sickPeriods',
+            '事假天数': 'personalDays', '事假': 'personalDays',
+            '事假节数': 'personalPeriods', '事假节': 'personalPeriods',
+            '旷工次数': 'absentTimes', '旷工天数': 'absentTimes', '旷工': 'absentTimes',
+            '旷课节数': 'absentPeriods', '旷工节数': 'absentPeriods', '旷课节': 'absentPeriods',
+            '履职欠妥': 'dutyDeficiency', '履职欠妥次数': 'dutyDeficiency',
+            '工作失误': 'workMistakes', '工作失误次数': 'workMistakes',
+            '教学事故': 'teachAccident', '课堂迟到20分钟及以上': 'teachAccident',
+            '例会请假': 'meetingLeave', '周例会无故请假': 'meetingLeave',
+            '在岗制服': 'workUniformCtrl', '在岗制服管控': 'workUniformCtrl', '教师未按规定穿着在岗制服': 'workUniformCtrl', '未按规定穿着在岗制服': 'workUniformCtrl',
+            '工作服': 'workUniformCtrl', '工作服管控': 'workUniformCtrl', '教师未按规定穿着工作服': 'workUniformCtrl', '未按规定穿着工作服': 'workUniformCtrl',
+            '值周失误': 'weekDutyMistake',
+            '文明班级评上周数': 'classroomWin', '文明班级评上': 'classroomWin',
+            '文明班级未评上周数': 'classroomDirty', '文明班级未评上': 'classroomDirty',
+            '文明班级': 'classroomDirty', '文明班级评比不达标': 'classroomDirty',
+            '教室卫生': 'classroomDirty', '教室卫生不干净': 'classroomDirty',
+            '文明宿舍评上周数': 'dormWin', '文明宿舍评上': 'dormWin',
+            '文明宿舍未评上周数': 'dormDirty', '文明宿舍未评上': 'dormDirty',
+            '代课': 'substitute', '代课节数': 'substitute',
+            '值周到位': 'weekDutyGood', '值周工作到位': 'weekDutyGood',
+            '值班': 'weekendDuty', '周末及节假日值班': 'weekendDuty', '值班天数': 'weekendDuty',
+            '全勤': 'fullAttend', '全月全勤': 'fullAttend',
+            '备注': 'remark', '说明': 'remark'
+        };
+
+        if (!window.XLSX) { SJ.Utils.alert('未检测到 xlsx 库'); return; }
+        var reader = new FileReader();
+        reader.onerror = function () { try { SJ.Utils.alert('文件读取失败，请重试'); } catch (e) { alert('文件读取失败，请重试'); } };
+        reader.onload = function (ev) {
+            try {
+                var wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+
+                // 逐个工作表解析：自动识别表头行，并推断该表所属月份
+                var monthRows = {};   // month -> 数据行数组
+                var totalRows = 0;
+                wb.SheetNames.forEach(function (sname) {
+                    var ws = wb.Sheets[sname];
+                    if (!ws) return;
+                    var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                    if (aoa.length < 2) return;
+
+                    // 在前10行找表头行：命中 姓名/工号 + 至少一个考勤列
+                    var headIdx = -1, colMap = {};
+                    for (var r = 0; r < Math.min(aoa.length, 10); r++) {
+                        var hrow = aoa[r] || [];
+                        var tmp = {}, hits = 0;
+                        hrow.forEach(function (cell, ci) {
+                            var key = headerMap[String(cell === null || cell === undefined ? '' : cell).trim()];
+                            if (key && tmp[key] === undefined) { tmp[key] = ci; hits++; }
+                        });
+                        if ((tmp.name !== undefined || tmp.teacherNo !== undefined) && hits >= 2) {
+                            headIdx = r; colMap = tmp; break;
+                        }
+                    }
+                    if (headIdx < 0) return; // 此工作表不是考勤表
+
+                    // 兼容两行表头：表头下一行若为「天/节」子表头，病假/事假/旷工列的右邻列即为节数
+                    var _sub = aoa[headIdx + 1] || [];
+                    var _isSub = _sub.some(function (c) { var t = String(c === null || c === undefined ? '' : c).trim(); return t === '天' || t === '节'; })
+                        && _sub.every(function (c) { var t = String(c === null || c === undefined ? '' : c).trim(); return t === '' || t === '天' || t === '节'; });
+                    if (_isSub) {
+                        (aoa[headIdx] || []).forEach(function (cell, ci) {
+                            var t = String(cell === null || cell === undefined ? '' : cell).trim();
+                            if (t.indexOf('病假') === 0) { colMap.sickDays = ci; colMap.sickPeriods = ci + 1; }
+                            else if (t.indexOf('事假') === 0) { colMap.personalDays = ci; colMap.personalPeriods = ci + 1; }
+                            else if (t.indexOf('旷') === 0) { colMap.absentTimes = ci; colMap.absentPeriods = ci + 1; }
+                        });
+                        headIdx++; // 数据从子表头下一行开始
+                    }
+
+                    // 推断月份：工作表名 → 首行标题 → 文件名 → 当前选择月份
+                    var mm = sname.match(/(\d{1,2})\s*月/)
+                        || String((aoa[0] && aoa[0][0]) || '').match(/(\d{1,2})\s*月/)
+                        || (file.name || '').match(/(\d{1,2})\s*月/);
+                    var month = mm ? parseInt(mm[1], 10) : (state.month || new Date().getMonth() + 1);
+                    if (!monthRows[month]) monthRows[month] = [];
+
+                    for (var i = headIdx + 1; i < aoa.length; i++) {
+                        var raw = aoa[i] || [];
+                        if (raw.every(function (c) { return c === '' || c === null || c === undefined; })) continue;
+                        var rec = {};
+                        Object.keys(colMap).forEach(function (k) { rec[k] = raw[colMap[k]]; });
+                        rec.__sheet = sname;
+                        rec.__row = i + 1;
+                        monthRows[month].push(rec);
+                        totalRows++;
+                    }
+                });
+
+                var monthKeys = Object.keys(monthRows);
+                if (totalRows === 0) { SJ.Utils.alert('未解析到有效考勤数据（需包含 姓名/工号 及考勤列）'); return; }
+
+                SJ.AdminGuard.requireAuth('导入教职工考勤', function () {
+                    var existing = SJ.Dao.list(SJ.KEYS.TEACHER_ATTENDANCE) || [];
+                    var okCount = 0;
+                    var errors = [], warnings = [], pending = [];
+
+                    monthKeys.forEach(function (mk) {
+                        var m = parseInt(mk, 10);
+                        monthRows[mk].forEach(function (row) {
+                            var name = (row.name || '').toString().trim();
+                            var dept = (row.department || '').toString().trim();
+                            var tno = (row.teacherNo || '').toString().trim();
+                            if (!name && !tno) return; // 空行/落款行（签字、校名、制表日期）静默跳过
+                            var t = null;
+                            // 优先按工号精确匹配（避免重名误配），无工号再按 姓名+部门 匹配
+                            if (tno) {
+                                t = teachers.filter(function (x) { return (x.teacherNo || '') === tno; })[0] || null;
+                            }
+                            if (!t && name) {
+                                t = teachers.filter(function (x) {
+                                    var hit = (x.name || '') === name;
+                                    if (hit && dept) hit = (x.department || '未分配部门') === dept;
+                                    return hit;
+                                })[0];
+                            }
+                            if (!t) {
+                                errors.push((row.__sheet ? '「' + row.__sheet + '」' : '') + '第' + (row.__row || '?') + '行：找不到教职工「' + (dept ? dept + ' ' : '') + (name || tno) + '」');
+                                return;
+                            }
+                            pending.push({
+                                id: SJ.Utils.genId('TA'),
+                                term: state.term,
+                                month: m,
+                                teacherId: t.id,
+                                attendDays: parseInt(row.attendDays, 10) || 0,
+                                lateTimes: parseInt(row.lateTimes, 10) || 0,
+                                earlyTimes: parseInt(row.earlyTimes, 10) || 0,
+                                sickDays: parseInt(row.sickDays, 10) || 0,
+                                sickPeriods: parseInt(row.sickPeriods, 10) || 0,
+                                personalDays: parseInt(row.personalDays, 10) || 0,
+                                personalPeriods: parseInt(row.personalPeriods, 10) || 0,
+                                absentTimes: parseInt(row.absentTimes, 10) || 0,
+                                absentPeriods: parseInt(row.absentPeriods, 10) || 0,
+                                dutyDeficiency: parseInt(row.dutyDeficiency, 10) || 0,
+                                workMistakes: parseInt(row.workMistakes, 10) || 0,
+                                teachAccident: parseInt(row.teachAccident, 10) || 0,
+                                meetingLeave: parseInt(row.meetingLeave, 10) || 0,
+                                workUniformCtrl: parseInt(row.workUniformCtrl, 10) || 0,
+                                weekDutyMistake: parseInt(row.weekDutyMistake, 10) || 0,
+                                classroomWin: parseInt(row.classroomWin, 10) || 0,
+                                classroomDirty: parseInt(row.classroomDirty, 10) || 0,
+                                dormWin: parseInt(row.dormWin, 10) || 0,
+                                dormDirty: parseInt(row.dormDirty, 10) || 0,
+                                substitute: parseInt(row.substitute, 10) || 0,
+                                weekDutyGood: parseInt(row.weekDutyGood, 10) || 0,
+                                weekendDuty: parseInt(row.weekendDuty, 10) || 0,
+                                fullAttend: parseInt(row.fullAttend, 10) || 0,
+                                remark: row.remark ? String(row.remark).trim() : ''
+                            });
+                            okCount++;
+                        });
+                    });
+
+                    var monthList = monthKeys.map(function (k) { return parseInt(k, 10); }).sort(function (a, b) { return a - b; });
+                    var summary = '本次共解析到 <b>' + okCount + '</b> 条考勤记录（' + monthList.map(function (m) { return m + '月'; }).join('、') + '）';
+                    if (monthList.length) {
+                        warnings.push('将覆盖本学期 ' + monthList.join('、') + ' 月的原有考勤记录');
+                    }
+                    if (!pending.length && !errors.length) {
+                        SJ.Utils.alert('未解析到可导入的考勤记录');
+                        return;
+                    }
+
+                    SJ.Utils.importConfirm({
+                        title: '导入教职工考勤',
+                        summary: summary,
+                        errors: errors,
+                        warnings: warnings,
+                        okText: '确认导入',
+                        onConfirm: function () {
+                            var all = existing.filter(function (r) {
+                                return !(r.term === state.term && monthList.indexOf(parseInt(r.month, 10)) >= 0);
+                            });
+                            all = all.concat(pending.map(function (r) { return applyDutyEligibility(r, r.teacherId); }));
+
+                            SJ.Dao.save(SJ.KEYS.TEACHER_ATTENDANCE, all);
+                            SJ.Utils.alert('导入完成：成功 ' + okCount + ' 条（' + monthKeys.length + ' 个月份）', 'success');
+
+                            // 自动刷新月份按钮 + 载入第一个导入的月份
+                            var firstM = parseInt(monthKeys[0], 10);
+                            state.month = firstM;
+                            refreshMonthSelect();
+                            loadMonthTable();
+                        }
+                    });
+                });
+            } catch (err2) {
+                SJ.Utils.alert('解析Excel失败：' + (err2 && err2.message ? err2.message : err2));
+            }
+        };
+        reader.onerror = function () { SJ.Utils.alert('读取文件失败'); };
+        reader.readAsArrayBuffer(file);
+    });
+
+    // 放到初始化末尾执行，确保上方所有常量（如 SYNC_FIELDS）已完成赋值
+    refreshMonthSelect();
+    loadMonthTable();
+});
+</script>
+<script src="../assets/js/legacy-titlebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<!--
+ * roster.html  名册管理（学生名册 / 教职工名册）
+ * 结构：深色工作台 · 页面头 + 工具条（预览下拉 / 搜索 / 更多）+ 表格卡片 + 统计面板
+-->
+<html lang="zh-CN" data-theme="light" data-accent="brass" data-font="std" class="sj-shell sj-hiding">
+<head>
+    <meta charset="utf-8">
+    
+<!--sj-theme-preload--><script>(function(){try{
+var K='sj_theme_pref',raw='';
+try{raw=localStorage.getItem('__sj_theme_mirror')||''}catch(e){}
+try{if(!raw)raw=localStorage.getItem(K)||''}catch(e){}
+if(!raw){try{var m=document.cookie.match(new RegExp('(?:^|; )'+K+'=([^;]*)'));if(m)raw=decodeURIComponent(m[1])}catch(e){}}
+var p={};try{p=JSON.parse(raw||'{}')||{}}catch(e){}
+if(p.v!==3)p={};
+var t=p.theme||'ink';
+if(t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'ink':'light'}
+if(t==='paper')t='light';
+if(t==='dark')t='ink';
+if(t==='green')t='forest';
+if(t==='orange')t='amber';
+var BG={ink:'#0e1116',graphite:'#121416',navy:'#0b1017',wine:'#120e10',forest:'#0d1211',amber:'#13100c',light:'#f1f4f8'};
+if(!BG[t])t='ink';
+var A={brass:1,copper:1,teal:1,green:1,steel:1,crimson:1,sand:1,slate:1};
+var F={compact:1,std:1,comfort:1,large:1};
+var r=document.documentElement;
+r.setAttribute('data-theme',t);
+r.setAttribute('data-accent',A[p.accent]?p.accent:'brass');
+r.setAttribute('data-font',F[p.font]?p.font:'std');
+r.style.backgroundColor=BG[t];
+try{r.style.setProperty('color-scheme',t==='light'?'light':'dark')}catch(e){}
+}catch(e){}})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>名册管理 - 榮玲康胶队中小学办公室管理系统</title>
+    <script src="../assets/js/theme-boot.js"></script>
+    <script src="../assets/js/shell-cache.js"></script>
+    <link href="../assets/lib/bootstrap.min.css" rel="stylesheet">
+    <link href="../assets/lib/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/theme.css?v=20261205d" rel="stylesheet">
+    <link href="../assets/css/ds.css?v=20261204m" rel="stylesheet">
+    <link href="../assets/css/legacy-shell.css" rel="stylesheet">
+<link rel="icon" type="image/png" href="../tupian/xuexiaoLOGO.png">
+        <link href="../assets/css/pages/roster.css" rel="stylesheet">
+    <script src="../assets/js/legacy-shell-boot.js"></script>
+</head>
+
+<body>
+<div id="sjTitleBar"><img class="sj-tb-logo" src="../办公室.png" alt=""><span class="sj-tb-brand">办公室管理系统</span><button type="button" class="sj-tb-btn" data-act="settings">设置</button><button type="button" class="sj-tb-btn" data-act="about" style="min-width:90px">关于应用</button><span class="sj-tb-spacer"></span><button type="button" class="sj-tb-btn sj-tb-win" data-act="min">—</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="max">□</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="close">✕</button></div>
+<div id="app"></div>
+<script>window.__sjGhostShell&&window.__sjGhostShell()</script>
+
+<!-- 学生新增/编辑模态框（名册内置） -->
+<div class="modal fade" id="studentModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="studentModalTitle">新增学生</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <form id="studentForm" class="rs-form">
+          <input type="hidden" id="f-s-id">
+          <input type="hidden" id="f-s-photo">
+          <div class="rs-split">
+            <aside class="rs-side">
+              <div class="form-photo-preview" id="formPhotoPreviewS">
+                <span class="photo-preview-empty">无</span>
+              </div>
+              <div class="rs-side-btns">
+                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-form-photo-s">选择照片</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" id="btn-form-photo-clear-s" style="display:none;">清除</button>
+              </div>
+              <div class="rs-hint" style="text-align:center;">JPG/PNG ≤5MB</div>
+              <div class="rs-side-state">
+                <label class="rs-chk">
+                  <input type="checkbox" class="form-check-input m-0" id="f-s-dropout">
+                  <span>退学</span>
+                </label>
+                <input type="date" class="form-control form-control-sm rs-date" id="f-s-dropoutDate" disabled>
+                <div class="rs-hint">勾选后填退学日期</div>
+              </div>
+              <div class="rs-side-state">
+                <label class="rs-chk">
+                  <input type="checkbox" class="form-check-input m-0" id="f-s-dormExit">
+                  <span>退宿</span>
+                </label>
+                <input type="date" class="form-control form-control-sm rs-date" id="f-s-dormExitDate" disabled>
+                <div class="rs-hint">勾选后填退宿日期</div>
+              </div>
+            </aside>
+
+            <div class="rs-main">
+              <div class="rs-sec">基本信息</div>
+              <div class="rs-grid rs-grid-3">
+                <div class="span2">
+                  <label class="form-label">学籍号<span class="form-required">*</span></label>
+                  <input type="text" class="form-control roster-readonly" id="f-s-studentNo" readonly>
+                </div>
+                <div>
+                  <label class="form-label">姓名<span class="form-required">*</span></label>
+                  <input type="text" class="form-control" id="f-s-name" required>
+                </div>
+                <div>
+                  <label class="form-label">性别<span class="form-required">*</span></label>
+                  <select class="form-select" id="f-s-gender">
+                    <option value="男">男</option>
+                    <option value="女">女</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label">出生日期</label>
+                  <input type="date" class="form-control" id="f-s-birthday">
+                </div>
+                <div>
+                  <label class="form-label">入学时间</label>
+                  <input type="date" class="form-control" id="f-s-enrollDate">
+                </div>
+              </div>
+
+              <div class="rs-sec">联系与家庭</div>
+              <div class="rs-grid rs-grid-3">
+                <div>
+                  <label class="form-label">监护人姓名</label>
+                  <input type="text" class="form-control" id="f-s-guardianName">
+                </div>
+                <div class="span2">
+                  <label class="form-label">监护人联系电话</label>
+                  <input type="text" class="form-control" id="f-s-guardianPhone" maxlength="20" placeholder="手机号或座机">
+                </div>
+                <div>
+                  <label class="form-label">籍贯</label>
+                  <input type="text" class="form-control" id="f-s-nativePlace" placeholder="如：缅甸佤邦">
+                </div>
+                <div>
+                  <label class="form-label">民族</label>
+                  <input type="text" class="form-control" id="f-s-ethnicity" placeholder="如：佤族">
+                </div>
+                <div>
+                  <label class="form-label">户口所在地</label>
+                  <input type="text" class="form-control" id="f-s-householdAddress" placeholder="如：勐冒县某区某村">
+                </div>
+                <div class="span2">
+                  <label class="form-label">家庭住址</label>
+                  <input type="text" class="form-control" id="f-s-address" placeholder="详细地址">
+                </div>
+              </div>
+
+              <div class="rs-sec">学籍</div>
+              <div class="rs-grid rs-grid-3">
+                <div>
+                  <label class="form-label">所属年级<span class="form-required">*</span></label>
+                  <select class="form-select" id="f-s-gradeId" required></select>
+                </div>
+                <div>
+                  <label class="form-label">所属班级<span class="form-required">*</span></label>
+                  <select class="form-select" id="f-s-classId" required></select>
+                </div>
+                <div>
+                  <label class="form-label">备注</label>
+                  <div class="autocomplete-wrapper">
+                    <input type="text" class="form-control" id="f-s-position" placeholder="班长 / 课代表">
+                    <div class="autocomplete-dropdown" id="position-student-list-roster" style="display:none;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rs-sec">收费口径</div>
+              <div class="rs-grid rs-grid-3">
+                <div class="span2">
+                  <label class="form-label">类型</label>
+                  <select class="form-select" id="f-s-remark">
+                    <option value="">未分类</option>
+                    <option value="董事长家 · 住校">董事长家 · 住校</option>
+                    <option value="董事长家 · 走读">董事长家 · 走读</option>
+                    <option value="佤邦户籍 · 住校">佤邦户籍 · 住校</option>
+                    <option value="佤邦户籍 · 走读">佤邦户籍 · 走读</option>
+                    <option value="外地户籍 · 住校">外地户籍 · 住校</option>
+                    <option value="外地户籍 · 走读">外地户籍 · 走读</option>
+                    <option value="普通职工子女 · 住校">普通职工子女 · 住校</option>
+                    <option value="普通职工子女 · 走读">普通职工子女 · 走读</option>
+                    <option value="普通胶农子女 · 住校">普通胶农子女 · 住校</option>
+                    <option value="普通胶农子女 · 走读">普通胶农子女 · 走读</option>
+                    <option value="优等职工子女 · 住校">优等职工子女 · 住校</option>
+                    <option value="优等职工子女 · 走读">优等职工子女 · 走读</option>
+                    <option value="优等胶农子女 · 住校">优等胶农子女 · 住校</option>
+                    <option value="优等胶农子女 · 走读">优等胶农子女 · 走读</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label">住校情况</label>
+                  <select class="form-select" id="f-s-boarder">
+                    <option value="" disabled selected hidden>请选择</option>
+                    <option value="1">住校</option>
+                    <option value="0">走读</option>
+                    <option value="2">胶农</option>
+                    <option value="3">走读+胶农</option>
+                    <option value="4">住校+胶农</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-save-s">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 学籍异动办理弹窗（退学/休学/转学/复学/开除学籍） -->
+<div class="modal fade" id="moveModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="moveModalTitle">学籍异动</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="mv-id">
+        <div class="alert alert-secondary py-2 mb-3" id="mv-info">—</div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label">异动类型 <span class="text-danger">*</span></label>
+            <select class="form-select" id="mv-type">
+              <option value="退学">退学</option>
+              <option value="休学">休学</option>
+              <option value="转学">转学</option>
+              <option value="复学">复学</option>
+              <option value="开除学籍">开除学籍</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">异动日期 <span class="text-danger">*</span></label>
+            <input type="date" class="form-control" id="mv-date">
+          </div>
+          <div class="col-6">
+            <label class="form-label">原因 <span class="text-danger">*</span></label>
+            <select class="form-select" id="mv-reason">
+              <option value="家庭原因">家庭原因</option>
+              <option value="违纪">违纪</option>
+              <option value="成绩">成绩</option>
+              <option value="伤病">伤病</option>
+              <option value="转出">转出</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+          <div class="col-6" id="mv-return-row">
+            <label class="form-label" id="mv-return-label">预计返校日期 <span class="text-danger">*</span></label>
+            <input type="date" class="form-control" id="mv-returnDate">
+          </div>
+          <div class="col-6">
+            <label class="form-label">经办人</label>
+            <input type="text" class="form-control" id="mv-operator" placeholder="经手人姓名">
+          </div>
+          <div class="col-6">
+            <label class="form-label" id="mv-approver-label">审批人 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="mv-approver" placeholder="审批人姓名">
+          </div>
+          <div class="col-6">
+            <label class="form-label" id="mv-approveDate-label">审批日期 <span class="text-danger">*</span></label>
+            <input type="date" class="form-control" id="mv-approveDate">
+          </div>
+          <div class="col-6">
+            <label class="form-label">关联单据号/附件id</label>
+            <input type="text" class="form-control" id="mv-docId" placeholder="违纪处置单/转学证明，选填">
+          </div>
+          <div class="col-12">
+            <label class="form-label">备注</label>
+            <input type="text" class="form-control" id="mv-remark" placeholder="选填">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="mv-ok">保存异动</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 班主任统一在「班主任管理」页面设定，名册不再提供班级/班主任编辑入口 -->
+
+<!-- 教职工新增/编辑模态框（名册内置） -->
+<div class="modal fade" id="teacherModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="teacherModalTitle">新增教职工</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body">
+        <form id="teacherForm" class="rs-form">
+          <input type="hidden" id="f-t-id">
+          <input type="hidden" id="f-t-photo">
+          <div class="rs-split">
+            <aside class="rs-side">
+              <div class="form-photo-preview" id="formPhotoPreviewT">
+                <span class="photo-preview-empty">无</span>
+              </div>
+              <div class="rs-side-btns">
+                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-form-photo-t">选择照片</button>
+                <button type="button" class="btn btn-outline-danger btn-sm" id="btn-form-photo-clear-t" style="display:none;">清除</button>
+              </div>
+              <div class="rs-hint" style="text-align:center;">JPG/PNG ≤5MB</div>
+              <div class="rs-side-state">
+                <label class="rs-chk">
+                  <input type="checkbox" class="form-check-input m-0" id="f-t-resign">
+                  <span>离职</span>
+                </label>
+                <input type="date" class="form-control form-control-sm rs-date" id="f-t-resignDate" disabled>
+                <div class="rs-hint">勾选后填日期</div>
+              </div>
+            </aside>
+
+            <div class="rs-main">
+              <div class="rs-sec">基本信息</div>
+              <div class="rs-grid rs-grid-3">
+                <div class="span2">
+                  <label class="form-label">工号<span class="form-required">*</span></label>
+                  <input type="text" class="form-control roster-readonly" id="f-t-teacherNo" readonly>
+                </div>
+                <div>
+                  <label class="form-label">姓名<span class="form-required">*</span></label>
+                  <input type="text" class="form-control" id="f-t-name" required>
+                </div>
+                <div>
+                  <label class="form-label">性别</label>
+                  <select class="form-select" id="f-t-gender">
+                    <option value="" disabled selected hidden>请选择</option>
+                    <option value="男">男</option>
+                    <option value="女">女</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label">出生日期</label>
+                  <input type="date" class="form-control" id="f-t-birthday">
+                </div>
+                <div>
+                  <label class="form-label">入职日期</label>
+                  <input type="date" class="form-control" id="f-t-hireDate">
+                </div>
+              </div>
+
+              <div class="rs-sec">岗位</div>
+              <div class="rs-grid rs-grid-3">
+                <div>
+                  <label class="form-label">职务</label>
+                  <div class="autocomplete-wrapper">
+                    <input type="text" class="form-control" id="f-t-position" placeholder="校长 / 班主任">
+                    <div class="autocomplete-dropdown" id="position-teacher-list-roster" style="display:none;"></div>
+                  </div>
+                </div>
+                <div>
+                  <label class="form-label">所属部门</label>
+                  <input type="text" class="form-control" id="f-t-department" list="deptOptions" placeholder="教务处 / 政教处·体育处">
+                  <datalist id="deptOptions">
+                    <option value="校长室"></option>
+                    <option value="办公室"></option>
+                    <option value="教务处"></option>
+                    <option value="政教处"></option>
+                    <option value="财务处"></option>
+                    <option value="总务处"></option>
+                    <option value="体育处"></option>
+                    <option value="图书馆"></option>
+                    <option value="厨房"></option>
+                    <option value="超市"></option>
+                  </datalist>
+                  <div class="form-text" style="font-size:12px">兼任多个部门用「·」分隔，如 政教处·体育处·总务处</div>
+                </div>
+                <div>
+                  <label class="form-label">任教类别</label>
+                  <select class="form-select" id="f-t-staffCat">
+                    <option value="">自动判断</option>
+                    <option value="校领导">校领导</option>
+                    <option value="中文老师">中文老师</option>
+                    <option value="佤文老师">佤文老师</option>
+                    <option value="缅英文老师">缅英文老师</option>
+                    <option value="后勤">后勤</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label">学历</label>
+                  <select class="form-select" id="f-t-education">
+                    <option value="" disabled selected hidden>请选择</option>
+                    <option value="小学">小学</option>
+                    <option value="初中">初中</option>
+                    <option value="高中">高中</option>
+                    <option value="中专">中专</option>
+                    <option value="大专">大专</option>
+                    <option value="本科">本科</option>
+                    <option value="大学">大学</option>
+                    <option value="硕士">硕士</option>
+                    <option value="博士">博士</option>
+                    <option value="其他">其他</option>
+                  </select>
+                </div>
+                <div class="span2">
+                  <label class="form-label">身份证号</label>
+                  <input type="text" class="form-control" id="f-t-idCard" maxlength="30" placeholder="号码/证件号">
+                </div>
+              </div>
+
+              <div class="rs-sec">联系方式与籍贯</div>
+              <div class="rs-grid rs-grid-3">
+                <div>
+                  <label class="form-label">联系电话</label>
+                  <input type="text" class="form-control" id="f-t-phone" maxlength="20" placeholder="手机号/座机">
+                </div>
+                <div>
+                  <label class="form-label">电话2</label>
+                  <input type="text" class="form-control" id="f-t-phone2" maxlength="20" placeholder="第二卡（选填）">
+                </div>
+                <div>
+                  <label class="form-label">民族</label>
+                  <input type="text" class="form-control" id="f-t-ethnicity" placeholder="如：佤族">
+                </div>
+                <div class="span2">
+                  <label class="form-label">籍贯</label>
+                  <input type="text" class="form-control" id="f-t-nativePlace" placeholder="如：缅甸佤邦 / 云南省德宏州">
+                </div>
+                <div>
+                  <label class="form-label">家庭住址</label>
+                  <input type="text" class="form-control" id="f-t-address" placeholder="详细地址">
+                </div>
+              </div>
+
+              <div class="rs-sec">备注</div>
+              <textarea class="form-control" id="f-t-remark" rows="2" placeholder="选填"></textarea>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-save-t">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 档案详情弹窗（内嵌学生学籍 / 教职工档案详情页，保留原详情页能力：证件照、成绩、在校情况、履历、打印预览、Word档案导出） -->
+<div class="modal fade" id="rosterDetailModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content" style="height:88vh;">
+      <div class="modal-header">
+        <h5 class="modal-title" id="rosterDetailTitle">档案详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body p-0" style="flex:1;overflow:hidden;">
+        <iframe id="rosterDetailFrame" src="about:blank" title="档案详情" style="width:100%;height:100%;border:0;display:block;"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 隐藏的文件上传 input（照片上传） -->
+<input type="file" id="formPhotoFileS" accept="image/*" style="display:none;">
+<input type="file" id="formPhotoFileT" accept="image/*" style="display:none;">
+
+<!-- xlsx-js-style（Excel导入导出） -->
+<script src="../assets/lib/xlsx.bundle.js"></script>
+<script>
+        window._sysAlert = function (msg) {
+            try { if (window.SJ && SJ.Utils && SJ.Utils.alert) { SJ.Utils.alert(msg, 'error'); return; } } catch (e) {}
+            window.alert(msg);
+        };
+        window.askConfirm = function (msg, title) {
+            return new Promise(function (resolve) {
+                SJ.Utils.confirm(msg, function () { resolve(true); }, function () { resolve(false); }, title);
+            });
+        };
+
+</script>
+<script src="../assets/lib/jszip.min.js"></script>
+
+<script src="../assets/lib/jquery.min.js"></script>
+<script src="../assets/lib/bootstrap.bundle.min.js"></script>
+<script src="../assets/lib/docx.index.umd.js"></script>
+<script src="../assets/js/common.js?v=20261213c"></script>
+<script src="../assets/js/sj-datepicker.js?v=20261204m"></script>
+<script src="../assets/js/legacy-auth.js"></script>
+<script src="../assets/js/legacy-modals.js"></script>
+<script src="../assets/js/legacy-dropdown.js"></script>
+<script src="../assets/js/legacy-sysmodal.js"></script>
+<script src="../assets/js/office-notice.js"></script>
+<script src="../assets/js/legacy-import.js"></script>
+<script src="../assets/js/layout.js?v=20261213c"></script>
+<script src="../assets/js/data-package.js?v=20261223"></script>
+<script src="../assets/js/quick-import.js"></script>
+<script src="../assets/js/import-hub.js"></script>
+<script src="../assets/js/timetable-grid-import.js"></script>
+<script src="../assets/js/excel-export.js?v=20261204m"></script>
+<script src="../assets/js/word-export.js?v=20261212a"></script>
+<script src="../assets/js/theme-switcher.js?v=20261201"></script>
+<script src="../assets/js/ui.js?v=20261201c"></script>
+
+<script src="../assets/js/pages/roster.js"></script>
+
+<!-- Excel 导入变更预览弹窗 -->
+<div id="import-review-overlay">
+    <div class="ir-box">
+        <div class="ir-head">
+            <div class="ir-title" id="irTitle">导入变更确认</div>
+            <div class="ir-summary" id="irSummary"></div>
+        </div>
+        <div class="ir-body" id="irBody"></div>
+        <div class="ir-foot">
+            <button class="btn btn-outline-secondary btn-sm" id="irBtnCancel">取消导入（什么都不改）</button>
+            <button class="btn btn-outline-primary btn-sm" id="irBtnSkip">仅新增，不更新已有人员</button>
+            <button class="btn btn-primary btn-sm" id="irBtnOk">确认更新并导入</button>
+        </div>
+    </div>
+</div>
+<script src="../assets/js/legacy-titlebar.js"></script>
+</body>
+</html>

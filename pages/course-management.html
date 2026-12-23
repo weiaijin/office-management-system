@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<!--
+ * ===================================================================
+ * course-management.html  课程管理（教师授课课程分配）
+ *
+ * 功能） *   1. 维护"教师 - 年级 - 班级 - 学科"的授课关联 *      支持一位老师同时教授多个年级、不同班级的多门课程
+ *   2. 支持按学期 / 教师 / 年级 / 班级 / 学科 多维筛选 *   3. 新增 / 删除 课程分配记录，支持管理员鉴权删除
+ *   4. 数据按学期隔离，奖项管理的教师排名将依据此数据 * ===================================================================
+-->
+<html lang="zh-CN" class="sj-shell sj-hiding">
+<head>
+    <meta charset="utf-8">
+    
+<!--sj-theme-preload--><script>(function(){try{
+var K='sj_theme_pref',raw='';
+try{raw=localStorage.getItem('__sj_theme_mirror')||''}catch(e){}
+try{if(!raw)raw=localStorage.getItem(K)||''}catch(e){}
+if(!raw){try{var m=document.cookie.match(new RegExp('(?:^|; )'+K+'=([^;]*)'));if(m)raw=decodeURIComponent(m[1])}catch(e){}}
+var p={};try{p=JSON.parse(raw||'{}')||{}}catch(e){}
+if(p.v!==3)p={};
+var t=p.theme||'ink';
+if(t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'ink':'light'}
+if(t==='paper')t='light';
+if(t==='dark')t='ink';
+if(t==='green')t='forest';
+if(t==='orange')t='amber';
+var BG={ink:'#0e1116',graphite:'#121416',navy:'#0b1017',wine:'#120e10',forest:'#0d1211',amber:'#13100c',light:'#f1f4f8'};
+if(!BG[t])t='ink';
+var A={brass:1,copper:1,teal:1,green:1,steel:1,crimson:1,sand:1,slate:1};
+var F={compact:1,std:1,comfort:1,large:1};
+var r=document.documentElement;
+r.setAttribute('data-theme',t);
+r.setAttribute('data-accent',A[p.accent]?p.accent:'brass');
+r.setAttribute('data-font',F[p.font]?p.font:'std');
+r.style.backgroundColor=BG[t];
+try{r.style.setProperty('color-scheme',t==='light'?'light':'dark')}catch(e){}
+}catch(e){}})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>课程管理 - 榮玲康胶队中小学办公室管理系统</title>
+    <script src="../assets/js/theme-boot.js"></script>
+    <script src="../assets/js/shell-cache.js"></script>
+    <link href="../assets/lib/bootstrap.min.css" rel="stylesheet">
+    <link href="../assets/lib/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/theme.css?v=20261205d" rel="stylesheet">
+    <link href="../assets/css/ds.css?v=20261204m" rel="stylesheet">
+    <link href="../assets/css/legacy-shell.css" rel="stylesheet">
+<link rel="icon" type="image/png" href="../tupian/xuexiaoLOGO.png">
+    <link href="../assets/css/pages/course-management.css" rel="stylesheet">
+    <script src="../assets/js/legacy-shell-boot.js"></script>
+</head>
+<body>
+<div id="sjTitleBar"><img class="sj-tb-logo" src="../办公室.png" alt=""><span class="sj-tb-brand">办公室管理系统</span><button type="button" class="sj-tb-btn" data-act="settings">设置</button><button type="button" class="sj-tb-btn" data-act="about" style="min-width:90px">关于应用</button><span class="sj-tb-spacer"></span><button type="button" class="sj-tb-btn sj-tb-win" data-act="min">—</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="max">□</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="close">✕</button></div>
+<div id="app"></div>
+<script>window.__sjGhostShell&&window.__sjGhostShell()</script>
+
+<!-- 新增课程模态框（分步式：选班级→选具体班级学科→加入清单 →批量保存） -->
+<div class="modal fade" id="courseModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">新增教师授课课程（分步选择，可多次添加到清单后批量保存）</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <!-- ===== 第1步：基础信息 ===== -->
+                    <div class="col-md-12">
+                        <label class="form-label">第1步· 授课教师 <span class="text-danger">*</span></label>
+                        <select class="form-select" id="cm-teacher">
+                            <option value="" disabled selected hidden>请选择教师</option>
+                        </select>
+                    </div>
+
+                    <!-- ===== 第2步：三大学科分类按钮 ===== -->
+                    <div class="col-md-12">
+                        <label class="form-label">第2步· 选择学科分类 <span class="text-danger">*</span>
+                            <span class="text-muted small">（切换下方将显示该分类下的具体科目）</span>
+                        </label>
+                        <div id="cm-cat-btns" class="cm-filter">
+                            <button type="button" class="btn cm-cat-btn active" data-cat="CN">
+                                中文类<small class="text-muted">语文 / 数学 / 科学 / 道法 / 体育 / 文化</small>
+                            </button>
+                            <button type="button" class="btn cm-cat-btn" data-cat="MM_EN">
+                                缅文/英文类<small class="text-muted">缅文 / 英文</small>
+                            </button>
+                            <button type="button" class="btn cm-cat-btn" data-cat="WA">
+                                佤语类<small class="text-muted">佤语 / 佤数（民族语言）</small>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ===== 第3步：选年级班级（合并为一个下拉，直接显示「五年级3班」） ===== -->
+                    <div class="col-md-12">
+                        <label class="form-label">第3步· 年级班级 <span class="text-danger">*</span></label>
+                        <select class="form-select" id="cm-grade-class">
+                            <option value="" disabled selected hidden>请先选择学期</option>
+                        </select>
+                    </div>
+
+                    <!-- ===== 第4步：出现「X年级X班XX科」选项 ===== -->
+                    <div class="col-md-12">
+                        <label class="form-label">
+                            第4步 · 勾选要添加的具体班级学科<span class="text-muted small">（根据上方自动生成，勾选后点右侧加入清单）</span>
+                            <span class="float-end">
+                                <a href="javascript:void(0);" id="cm-opt-all" class="small">全选</a> /
+                                <a href="javascript:void(0);" id="cm-opt-none" class="small">清除</a>
+                            </span>
+                        </label>
+                        <div class="d-flex gap-3 align-items-start">
+                            <div id="cm-opt-list" class="cm-opt-list">
+                                <div class="text-muted small cm-empty-box">请先完成上方 1~3 步（选学期、教师、分类、年级、班级），下方将自动出现选项</div>
+                            </div>
+                            <div class="d-flex flex-column gap-2">
+                                <button type="button" class="btn btn-success btn-sm" id="cm-add-btn" disabled>加入清单</button>
+                                <span id="cm-opt-tip" class="small text-muted">请勾选选项</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ===== 第5步：待保存清单===== -->
+                    <div class="col-md-12">
+                        <label class="form-label">
+                            第5步· 待保存清单                            <span class="text-muted small">（可重复步骤2~4多次添加；如果老师还教其他年级/班级，继续勾选后加入）</span>
+                            <span class="float-end">
+                                <a href="javascript:void(0);" id="cm-list-clear" class="small text-danger">清除</a>
+                            </span>
+                        </label>
+                        <div class="cm-list-box">
+                            <table class="data-table table-sm mb-0" id="cm-list-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>分类</th>
+                                        <th>年级</th>
+                                        <th>班级</th>
+                                        <th>学科</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cm-list-tbody">
+                                    <tr><td colspan="6" class="empty-tip">清单为空，请在上方勾选后点击加入清单</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label class="form-label">课时 / 备注 <span class="text-muted small">（将同时应用到清单中所有课程记录）</span></label>
+                        <input type="text" class="form-control" id="cm-note" placeholder="如：每周6课时 / 班主任兼任课等">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="cm-save-btn">保存清单中的所有课程（<span id="cm-list-count">0</span> 条）</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="../assets/lib/jquery.min.js"></script>
+<script src="../assets/lib/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/common.js?v=20261213c"></script>
+<script src="../assets/js/legacy-auth.js"></script>
+<script src="../assets/js/legacy-modals.js"></script>
+<script src="../assets/js/legacy-dropdown.js"></script>
+<script src="../assets/js/legacy-sysmodal.js"></script>
+<script src="../assets/js/office-notice.js"></script>
+<script src="../assets/js/legacy-import.js"></script>
+<script src="../assets/js/layout.js?v=20261213c"></script>
+<script src="../assets/js/data-package.js?v=20261223"></script>
+<script src="../assets/js/quick-import.js"></script>
+<script src="../assets/js/import-hub.js"></script>
+<script src="../assets/js/timetable-grid-import.js"></script>
+    <script src="../assets/js/theme-switcher.js?v=20261201"></script>
+    <script src="../assets/js/ui.js?v=20261201c"></script>
+<!-- xlsx-js-style（Excel 导入/导出，与课程编排页共用同一套库）-->
+<script src="../assets/lib/xlsx.bundle.js"></script>
+<script src="../assets/js/excel-export.js?v=20261204m"></script>
+
+<script src="../assets/js/pages/course-management.js"></script>
+<script src="../assets/js/legacy-titlebar.js"></script>
+</body>
+</html>
+

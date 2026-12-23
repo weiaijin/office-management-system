@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<!--
+ * exam-invigilation.html  安排监考（监考安排，教务处）
+ *
+ * 规则：
+ *  1. 幼儿园 / 学前班 / 一年级 / 二年级：同一组，每班至少 2 名监考，必须是中文老师（需读题）；
+ *  2. 五年级及以上：每班至少 2 名监考；
+ *  3. 三、四年级：老师不足时每班 1 名，老师充足时自动加派到最多 3 名；
+ *  4. 所有班级：不得安排本班班主任、本班学科（任课）老师（体育老师除外）；不带课的老师不参与；不分性别；
+ *  5. 同一场考试一位老师只监考一个班级。
+ *
+ * 数据模型（sj_exam_invigilation）：{id, term, examName, classId, teachers:[教师id...], updateTime}
+ * 任课关系取自课程管理（sj_courses）与排课结果（sj_schedule_timetable）。
+ * ===================================================================
+-->
+<html lang="zh-CN" data-theme="light" data-accent="brass" data-font="std" class="sj-shell sj-hiding">
+<head>
+    <!--sj-theme-preload--><script>(function(){try{
+var K='sj_theme_pref',raw='';
+try{raw=localStorage.getItem('__sj_theme_mirror')||''}catch(e){}
+try{if(!raw)raw=localStorage.getItem(K)||''}catch(e){}
+if(!raw){try{var m=document.cookie.match(new RegExp('(?:^|; )'+K+'=([^;]*)'));if(m)raw=decodeURIComponent(m[1])}catch(e){}}
+var p={};try{p=JSON.parse(raw||'{}')||{}}catch(e){}
+if(p.v!==3)p={};
+var t=p.theme||'ink';
+if(t==='auto'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'ink':'light'}
+if(t==='paper')t='light';
+if(t==='dark')t='ink';
+if(t==='green')t='forest';
+if(t==='orange')t='amber';
+var BG={ink:'#0e1116',graphite:'#121416',navy:'#0b1017',wine:'#120e10',forest:'#0d1211',amber:'#13100c',light:'#f1f4f8'};
+if(!BG[t])t='ink';
+var A={brass:1,copper:1,teal:1,green:1,steel:1,crimson:1,sand:1,slate:1};
+var F={compact:1,std:1,comfort:1,large:1};
+var r=document.documentElement;
+r.setAttribute('data-theme',t);
+r.setAttribute('data-accent',A[p.accent]?p.accent:'brass');
+r.setAttribute('data-font',F[p.font]?p.font:'std');
+r.style.backgroundColor=BG[t];
+try{r.style.setProperty('color-scheme',t==='light'?'light':'dark')}catch(e){}
+}catch(e){}})();</script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>安排监考 - 榮玲康胶队中小学办公室管理系统</title>
+    <!-- 主题首屏同步：必须在样式之前执行，避免先白后黑 -->
+    <script src="../assets/js/theme-boot.js"></script>
+    <script src="../assets/js/shell-cache.js"></script>
+    <link href="../assets/lib/bootstrap.min.css" rel="stylesheet">
+    <link href="../assets/lib/bootstrap-icons.css" rel="stylesheet">
+    <link href="../assets/css/theme.css?v=20261205d" rel="stylesheet">
+    <link href="../assets/css/ds.css?v=20261204m" rel="stylesheet">
+    <link href="../assets/css/legacy-shell.css" rel="stylesheet">
+    <style>
+/* 监考页私有布局：仅引用 ds 令牌 */
+#main-content { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }
+.page-shell { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.page-shell > .panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ei-header, .ei-stats, .ei-outside { flex: 0 0 auto; }
+.page-shell > .panel > .table-card { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.ei-header { flex-shrink: 0; }
+.ei-hint { font-size: var(--ds-fs-xs); color: var(--ds-text-2); margin: 8px 0 0; line-height: 1.7; background: var(--ds-bg-elev-1); border-left: 3px solid var(--ds-info); border-radius: 0 var(--ds-r-2) var(--ds-r-2) 0; padding: 8px 12px; }
+.ei-stats { display: flex; flex-wrap: wrap; gap: 18px; font-size: var(--ds-fs-sm); color: var(--ds-text-2); padding: 8px 2px 10px; }
+.ei-toolbar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
+.ei-toolbar .search-box { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; min-width: 0; flex: 1 1 auto; }
+.ei-toolbar .search-box > * { flex: 0 1 auto; min-width: 0; }
+.ei-toolbar .btn-group-action { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; }
+.ei-toolbar .btn-group-action > .btn,
+.ei-toolbar .btn-group-action > .form-select { flex: 0 0 auto; white-space: nowrap; }
+.ei-toolbar .btn-group-action > .form-select { width: auto; min-width: 96px; }
+.ei-toolbar select, .ei-toolbar input { height: 32px; flex: 0 0 auto; }
+.ei-teacher-dd { position: relative; flex: 0 0 auto; }
+.ei-teacher-btn { width: 140px; height: 32px; padding: 2px 10px; font-size: var(--ds-fs-md); line-height: 26px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--ds-bg-elev-2); border: 1px solid var(--ds-line); border-radius: var(--ds-r-1); color: var(--ds-text); cursor: pointer; }
+.ei-teacher-btn.open { border-color: var(--ds-info); box-shadow: var(--ds-ring); }
+.ei-teacher-btn::after { content: ""; float: right; margin-top: 12px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--ds-text-3); }
+.ei-teacher-menu { display: none; position: fixed; z-index: 1055; background: var(--ds-bg-elev-2); border: 1px solid var(--ds-line); border-radius: var(--ds-r-2); box-shadow: var(--ds-sh-2); padding: 4px; }
+.ei-teacher-menu.open { display: block; }
+.ei-teacher-list { max-height: 320px; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.ei-teacher-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.ei-teacher-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--ds-r-1); cursor: pointer; }
+.ei-teacher-row:hover { background: var(--ds-bg-hover); }
+.ei-teacher-row.active { background: var(--ds-bg-active); }
+.ei-teacher-name { flex: 0 0 auto; max-width: 88px; font-size: var(--ds-fs-sm); font-weight: 600; color: var(--ds-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ei-teacher-status { flex: 1; min-width: 0; font-size: var(--ds-fs-xs); color: var(--ds-ok); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ei-teacher-status.inside { color: var(--ds-warn); }
+.ei-teacher-status.off { color: var(--ds-text-3); }
+.ei-teacher-switch-wrap { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin: 0; cursor: pointer; padding-left: 0; }
+.ei-teacher-switch-wrap .form-check-input { margin: 0; cursor: pointer; flex: 0 0 auto; }
+.ei-teacher-switch-text { font-size: var(--ds-fs-xs); white-space: nowrap; margin: 0; cursor: pointer; }
+.ei-teacher-switch-text.on { color: var(--ds-ok); font-weight: 600; }
+.ei-teacher-switch-text.off { color: var(--ds-text-3); }
+.ei-table { width: 100%; table-layout: fixed; }
+.ei-table th, .ei-table td { white-space: normal; word-break: break-word; vertical-align: middle; padding-left: 8px; padding-right: 8px; }
+.ei-table th:last-child, .ei-table td:last-child { white-space: nowrap; }
+.ei-table select { width: 100%; min-width: 0; max-width: 220px; }
+.ei-room-card { border: 1px solid var(--ds-line); border-radius: var(--ds-r-2); margin-bottom: 14px; overflow: hidden; }
+.ei-room-card-head { background: var(--ds-bg-elev-2); padding: 8px 12px; display: flex; gap: 16px; flex-wrap: wrap; font-size: var(--ds-fs-sm); color: var(--ds-text-2); }
+.ei-room-card-head b { color: var(--ds-text); }
+.ei-room-card table { width: 100%; border-collapse: collapse; font-size: var(--ds-fs-xs); table-layout: fixed; }
+.ei-room-card th, .ei-room-card td { border-bottom: 1px solid var(--ds-line); padding: 5px 8px; text-align: left; }
+.ei-room-card th { background: var(--ds-bg-elev-1); color: var(--ds-text-2); }
+.ei-room-empty { padding: 30px; text-align: center; color: var(--ds-text-3); }
+.ei-outside { margin-top: 14px; border-top: 1px dashed var(--ds-line); padding-top: 10px; }
+.ei-outside-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ei-outside-head b { color: var(--ds-text); flex: 0 0 auto; }
+.ei-outside-body { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; flex: 1 1 auto; min-width: 0; }
+#ei-outside-clear { flex: 0 0 auto; margin-left: auto; }
+.ei-outside-chip { display: flex; align-items: center; gap: 8px; border: 1px solid var(--ds-line); border-radius: var(--ds-r-2); padding: 6px 10px; background: var(--ds-bg-elev-1); }
+.ei-outside-chip.active { border-color: var(--ds-info); background: var(--ds-bg-elev-2); }
+.ei-outside-name { font-weight: 600; color: var(--ds-text); }
+.ei-outside-used { font-size: var(--ds-fs-xs); color: var(--ds-danger); }
+.ei-outside-no { font-size: var(--ds-fs-xs); color: var(--ds-text-2); white-space: nowrap; }
+.ei-plan { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 0.68fr) minmax(0, 1.4fr); gap: 12px; height: calc(100vh - 240px); min-height: 520px; overflow: auto; }
+.ei-zone { border: 1px dashed var(--ds-line-2); border-radius: var(--ds-r-2); padding: 8px 10px; min-height: 80px; background: var(--ds-bg-elev-1); transition: background .15s, border-color .15s; }
+.ei-zone.over { border-color: var(--ds-info); background: var(--ds-bg-elev-2); }
+.ei-zone-title { font-size: var(--ds-fs-sm); font-weight: 600; color: var(--ds-text); margin-bottom: 6px; }
+.ei-zone-hint { font-weight: 400; color: var(--ds-text-3); font-size: var(--ds-fs-xs); margin-left: 6px; }
+.ei-zone-empty { color: var(--ds-text-3); font-size: var(--ds-fs-xs); }
+.ei-plan-zones { display: flex; flex-direction: column; gap: 10px; }
+.ei-zone-actions { margin: 8px -10px -8px; }
+/* 受保护业务版式：区域卡片底部通栏动作钮（整宽 + 仅底部圆角，属本页布局，非组件尺寸覆盖） */
+.ei-zone-btn { display: block; width: 100%; padding: 3px 0; border-radius: 0 0 var(--ds-r-2) var(--ds-r-2); }
+.ei-ready-item { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: var(--ds-fs-xs); color: var(--ds-text-2); padding: 5px 0; border-bottom: 1px dashed var(--ds-line); }
+.ei-ready-item b { color: var(--ds-text); }
+.ei-ready-del { margin-left: auto; color: var(--ds-danger); text-decoration: none; font-size: var(--ds-fs-xs); }
+.ei-ready-head { display: flex; align-items: center; gap: 8px; }
+.ei-ready-head .btn { margin-left: auto; flex-shrink: 0; }
+.ei-pool-zone { max-height: 520px; overflow: auto; }
+.ei-pool-group { margin-bottom: 8px; }
+.ei-pool-group b { font-size: var(--ds-fs-xs); color: var(--ds-text-2); }
+.ei-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 14px; background: var(--ds-bg-elev-2); border: 1px solid var(--ds-line); font-size: var(--ds-fs-xs); cursor: grab; margin: 4px 4px 0 0; user-select: none; }
+.ei-chip:active { cursor: grabbing; }
+.ei-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: var(--ds-fs-xs); white-space: nowrap; }
+.ei-badge.ok { background: color-mix(in srgb, var(--ds-ok) 16%, transparent); color: var(--ds-ok); }
+.ei-badge.warn { background: color-mix(in srgb, var(--ds-warn) 16%, transparent); color: var(--ds-warn); }
+.ei-badge.none { background: var(--ds-bg-elev-3); color: var(--ds-text-3); }
+.ei-chinese { background: color-mix(in srgb, var(--ds-info) 16%, transparent); color: var(--ds-info); border-radius: var(--ds-r-1); padding: 1px 6px; font-size: var(--ds-fs-xs); margin-left: 6px; }
+.ei-read { background: color-mix(in srgb, var(--ds-warn) 16%, transparent); color: var(--ds-warn); border-radius: var(--ds-r-1); padding: 1px 6px; font-size: var(--ds-fs-xs); margin-left: 6px; }
+.ei-tag { font-size: var(--ds-fs-xs); color: var(--ds-text-3); margin-left: 4px; }
+.ei-ready-loc { width: 130px; }
+.ei-note-warn { margin: 6px 0; padding: 8px 10px; background: color-mix(in srgb, var(--ds-warn) 12%, var(--ds-bg-elev-1)); border: 1px solid color-mix(in srgb, var(--ds-warn) 35%, var(--ds-line)); border-radius: var(--ds-r-2); max-height: 30vh; overflow: auto; }
+.ei-note-plain { margin: 6px 0; padding: 8px 10px; background: var(--ds-bg-elev-1); border: 1px solid var(--ds-line); border-radius: var(--ds-r-2); max-height: 32vh; overflow: auto; }
+.ei-t-ok { color: var(--ds-ok); }
+.ei-t-warn { color: var(--ds-warn); }
+.ei-t-muted { color: var(--ds-text-3); }
+.ei-t-accent { color: var(--ds-info); }
+#ei-exam { width: 150px; }
+#ei-class { width: 180px; }
+#ei-kw { width: 160px; flex: 0 0 160px; }
+.ei-note-body { font-size: var(--ds-fs-md); line-height: 1.9; }
+.ei-note-row { margin: 2px 0; }
+.ei-short-why { color: var(--ds-text-3); font-size: var(--ds-fs-xs); margin-left: 14px; }
+.ei-mt-6 { margin-top: 6px; }
+.ei-mt-8 { margin-top: 8px; }
+.ei-plan-hint { margin-right: auto; font-size: var(--ds-fs-xs); }
+.ei-setting-note { font-size: var(--ds-fs-xs); margin-bottom: 8px; }
+</style>
+    <link rel="icon" type="image/png" href="../tupian/xuexiaoLOGO.png">
+    <script src="../assets/js/legacy-shell-boot.js"></script>
+</head>
+<body>
+<div id="sjTitleBar"><img class="sj-tb-logo" src="../办公室.png" alt=""><span class="sj-tb-brand">办公室管理系统</span><button type="button" class="sj-tb-btn" data-act="settings">设置</button><button type="button" class="sj-tb-btn" data-act="about" style="min-width:90px">关于应用</button><span class="sj-tb-spacer"></span><button type="button" class="sj-tb-btn sj-tb-win" data-act="min">—</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="max">□</button><button type="button" class="sj-tb-btn sj-tb-win" data-act="close">✕</button></div>
+
+<div id="app"></div>
+
+<script src="../assets/lib/jquery.min.js"></script>
+<script src="../assets/lib/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/common.js"></script>
+<script src="../assets/js/legacy-auth.js"></script>
+<script src="../assets/js/legacy-modals.js"></script>
+<script src="../assets/js/office-notice.js"></script>
+<script src="../assets/js/legacy-dropdown.js"></script>
+<script src="../assets/js/legacy-sysmodal.js"></script>
+<script src="../assets/js/legacy-import.js"></script>
+<script src="../assets/js/quick-import.js"></script>
+<script src="../assets/js/import-hub.js"></script>
+<script src="../assets/js/sj-datepicker.js?v=20261204m"></script>
+<script src="../assets/js/layout.js?v=20261213c"></script>
+<script src="../assets/lib/xlsx.bundle.js"></script>
+<script src="../assets/js/excel-export.js?v=20261204m"></script>
+<script src="../assets/js/theme-switcher.js?v=20261201"></script>
+<script src="../assets/js/ui.js?v=20261201c"></script>
+<script>
+SJ.onReady(function () {
+    if (!SJ.Auth.guard()) return;
+
+    var $content = Layout.render('examInvigil', { title: '安排监考', breadcrumb: '系统首页 / 办公室 / 安排监考' });
+    $content.addClass('is-fill');   // 监考页：整页不滚，表格卡片内部滚动
+    var esc = SJ.Utils.escape;
+    var term = SJ.Utils.getCurrentTerm();
+
+    var allGrades = SJ.Dao.listByTerm(SJ.KEYS.GRADES, term) || [];
+    var allClasses = SJ.Dao.listByTerm(SJ.KEYS.CLASSES, term) || [];
+    var allTeachers = (SJ.Dao.listByTerm(SJ.KEYS.TEACHERS, term) || []).filter(function (t) { return !t.resign; });
+    var allStudents = (SJ.Dao.listByTerm(SJ.KEYS.STUDENTS, term) || []).filter(function (s) { return !s.dropout; });
+    var examTypes = (SJ.Dao.list(SJ.KEYS.EXAM_TYPES) || [])
+        .filter(function (e) { return e.enabled !== false; })
+        .sort(function (a, b) { return (a.sort || 99) - (b.sort || 99); });
+
+    var gradeMap = {};
+    allGrades.forEach(function (g) { gradeMap[g.id] = g.name || ''; });
+    var classMap = {};
+    allClasses.forEach(function (c) { classMap[c.id] = c; });
+    var teacherMap = {};
+    allTeachers.forEach(function (t) { teacherMap[t.id] = t; });
+
+    // 任课关系（课程管理 + 课表）：用于判断“本班学科老师”和“是否带课”
+    var classTeacherMap = {};
+    var teachingIds = {};
+    function markTeach(classId, teacherId) {
+        if (!teacherId) return;
+        teachingIds[teacherId] = true;
+        if (!classId) return;
+        if (!classTeacherMap[classId]) classTeacherMap[classId] = {};
+        classTeacherMap[classId][teacherId] = true;
+    }
+    var subjectNameMap = {};
+    (SJ.Dao.list(SJ.KEYS.SUBJECTS) || []).forEach(function (s) { subjectNameMap[s.id] = s.name || ''; });
+    var teacherSubjectText = {};
+    // 按姓名反查教师ID：兼容课程记录只存 teacherName、没存 teacherId 的情况
+    var teacherIdByName = {};
+    allTeachers.forEach(function (t) {
+        var n = $.trim(t.name || '');
+        if (n && !teacherIdByName[n]) teacherIdByName[n] = t.id;
+    });
+    (SJ.Dao.list(SJ.KEYS.COURSES) || []).forEach(function (c) {
+        // 不限学期：只要课程记录指向本学期班级，就视为该班的任课老师
+        var tid = c.teacherId || teacherIdByName[$.trim(c.teacherName || '')] || '';
+        markTeach(c.classId, tid);
+        if (tid) {
+            var sn = c.subjectName || subjectNameMap[c.subjectId] || '';
+            teacherSubjectText[tid] = (teacherSubjectText[tid] || '') + ' ' + sn;
+        }
+    });
+    (SJ.Dao.list(SJ.KEYS.SCHEDULE_TIMETABLE) || []).forEach(function (r) {
+        markTeach(r.classId, r.teacherId || teacherIdByName[$.trim(r.teacherName || '')] || '');
+    });
+
+    var ROOM_CAP = 30;   // 每考场默认容量（用于交叉拆分与容量提示）
+    // 监考设置：每个考场/班级监考人数 + 各编排类型的考场数量（0 = 默认）
+    var INVIG_SETTING_KEY = 'sj_exam_invig_settings';
+    var invigCfg = loadInvigCfg();
+    function loadInvigCfg() {
+        var cfg = { need: 2, roomCount: { cross: 0, both: 0, crossKeep: 0 } };
+        var saved = null;
+        try { saved = SJ.Store.getJSON(INVIG_SETTING_KEY); } catch (e) {}
+        if (saved && typeof saved === 'object') {
+            var n = parseInt(saved.need, 10);
+            if (n >= 1 && n <= 3) cfg.need = n;
+            ['cross', 'both', 'crossKeep'].forEach(function (k) {
+                var v = parseInt((saved.roomCount || {})[k], 10);
+                if (v > 0) cfg.roomCount[k] = Math.min(v, 30);
+            });
+        }
+        return cfg;
+    }
+    function saveInvigCfg() {
+        try { SJ.Store.setJSON(INVIG_SETTING_KEY, invigCfg); } catch (e) {}
+    }
+    // 记住上次选择的考试类型，刷新后自动恢复
+    var EXAM_NAME_KEY = 'sj_exam_invig_last_exam';
+    var savedExamName = '';
+    try { savedExamName = SJ.Store.get(EXAM_NAME_KEY) || ''; } catch (e) {}
+    var state = {
+        examName: (savedExamName && examTypes.some(function (e) { return e.name === savedExamName; }))
+            ? savedExamName
+            : (examTypes[0] ? examTypes[0].name : ''),
+        classId: '',
+        keyword: '',
+        teacherId: ''
+    };
+    var records = [];
+    var recMap = {};
+    function loadRecs() {
+        records = (SJ.Dao.list(SJ.KEYS.INVIGILATION) || []).filter(function (r) {
+            return r.term === term && r.examName === state.examName;
+        });
+        recMap = {};
+        records.forEach(function (r) { recMap[r.classId] = r; });
+    }
+    loadRecs();
+
+    // ========== 教师身份与监考规则 ==========
+    var TEACHING_KWS = ['教师', '老师', '班主任', '任课', '科任', '教研', '备课', '年级组长', '学科组长'];
+    var SUPPORT_KWS = ['厨房', '食堂', '炊事', '厨师', '帮厨', '厨工', '后厨', '超市', '仓管', '仓库', '采购', '保安', '门卫', '保洁', '清洁', '司机', '维修', '水电', '物业', '工勤', '后勤', '宿管', '宿舍阿姨', '保育', '勤杂'];
+
+    function posText(t) {
+        var pos = t.position;
+        if (Array.isArray(pos)) pos = pos.map(function (p) { return (p && p.name) || p || ''; }).join('、');
+        return String(pos || '') + '、' + String(t.department || '') + '、' + String(t.jobTitle || '') + '、' + String(t.staffCat || '');
+    }
+    // 仅取“职务”字段，避免部门/职称里的“教师”字样把厨房、超市等后勤人员误判为老师
+    function positionText(t) {
+        var pos = t.position;
+        if (Array.isArray(pos)) pos = pos.map(function (p) { return (p && p.name) || p || ''; }).join('、');
+        return String(pos || '');
+    }
+    function isTeachingStaff(t) {
+        // 统一口径：任教类别优先，其次职务/职称；部门（如「财务·超市」）不参与判断
+        return SJ.Utils.isTeachingStaff(t);
+    }
+    // 与课程管理“代课 / 不带课”开关保持一致：noTeach=true 不带课，false 代课，未设置时按职务判断
+    function isNoTeach(t) {
+        if (!t) return true;
+        if (t.noTeach === true) return true;
+        if (t.noTeach === false) return false;
+        return !isTeachingStaff(t);
+    }
+    function teacherGender(t) {
+        var s = String((t && t.gender) || '');
+        if (s.indexOf('男') >= 0) return 'M';
+        if (s.indexOf('女') >= 0) return 'F';
+        return '';
+    }
+    // 男女搭配：已排的人里缺哪个性别就优先补哪个；池子按中文→缅文→佤文排好，同等级没有异性时跨等级找，实在没有才排同性
+    function pickIndexByGender(pool, pickedIds) {
+        if (!pool.length || !pickedIds.length) return 0;
+        var hasM = false, hasF = false;
+        pickedIds.forEach(function (id) {
+            var g = teacherGender(teacherMap[id]);
+            if (g === 'M') hasM = true;
+            else if (g === 'F') hasF = true;
+        });
+        var want = (!hasM && hasF) ? 'M' : ((hasM && !hasF) ? 'F' : '');
+        if (!want) return 0;
+        for (var i = 0; i < pool.length; i++) {
+            if (teacherGender(pool[i]) === want) return i;
+        }
+        return 0;
+    }
+    function isChineseTeacher(t) {
+        var text = posText(t) + ' ' + (teacherSubjectText[t.id] || '');
+        return text.indexOf('中文') >= 0 || text.indexOf('语文') >= 0;
+    }
+    // 体育老师不受“本班任课老师”限制，可监考任何考场
+    function isPeTeacher(t) {
+        var text = posText(t) + ' ' + (teacherSubjectText[t.id] || '');
+        return text.indexOf('体育') >= 0;
+    }
+    // 按年级名称识别层级：学前=0，一~九年级=1~9，高一~高三=10~12，未识别=-1
+    function gradeLevel(name) {
+        var s = String(name || '').replace(/\s+/g, '');
+        if (/幼儿园|幼儿|学前|托班|小班|中班|大班|幼小衔接/.test(s)) return 0;
+        var m = s.match(/初([一二三])/);
+        if (m) return { '一': 7, '二': 8, '三': 9 }[m[1]];
+        m = s.match(/高([一二三])/);
+        if (m) return { '一': 10, '二': 11, '三': 12 }[m[1]];
+        var CN = '零一二三四五六七八九';
+        m = s.match(/[一二三四五六七八九]年级/);
+        if (m) return CN.indexOf(m[0].charAt(0));
+        m = s.match(/(\d+)\s*年级/);
+        if (m) return parseInt(m[1], 10);
+        return -1;
+    }
+    // 按学校实际开办的年级分组：pre 学前+一、二年级（需读题）/ mid 三、四年级 / high 五年级及以上 / other 未识别
+    function classGroup(c) {
+        var lv = gradeLevel(gradeMap[c.gradeId] || '');
+        if (lv === 0) return 'pre';
+        if (lv >= 1 && lv <= 2) return 'read';
+        if (lv >= 3 && lv <= 4) return 'mid';
+        if (lv >= 5) return 'high';
+        return 'other';
+    }
+    // 每个考场/班级需要的监考人数（由“设置”控制，默认 2 人）
+    function requiredCount(c) {
+        return invigCfg.need;
+    }
+    // 拆分“班主任”文本（可能是多个姓名，用顿号/逗号/斜杠等分隔）
+    function splitTeacherNames(raw) {
+        if (Array.isArray(raw)) {
+            raw = raw.map(function (x) { return (x && (x.name || x)) || ''; }).join('、');
+        }
+        return String(raw || '').split(/[、,，;；\/|\s]+/).map(function (s) {
+            return s.replace(/[（(][^）)]*[）)]/g, '').replace(/班主任|老师|教师/g, '').trim();
+        }).filter(Boolean);
+    }
+    function isHeadTeacherOf(t, c) {
+        // 1) 优先按班主任ID判断（支持一个班多个班主任ID）
+        var ids = String(c.headTeacherId == null ? '' : c.headTeacherId).split(/[、,，;；\/|\s]+/);
+        if (ids.indexOf(String(t.id)) >= 0) return true;
+        // 2) 再按班主任姓名逐个比对，避免“鲍依楠、魏佳鑫”这类多人文本漏判
+        var names = splitTeacherNames(c.headTeacher);
+        return names.indexOf(String(t.name || '').trim()) >= 0;
+    }
+    function teachesClass(t, classId) {
+        if (isPeTeacher(t)) return false;   // 体育老师不参与“任课老师”排除
+        return !!(classTeacherMap[classId] && classTeacherMap[classId][t.id]);
+    }
+    function teacherLabel(t) {
+        return String(t.name || '');
+    }
+
+    function shuffleArr(arr) {
+        for (var i = arr.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+        return arr;
+    }
+    // 候选老师：未占用优先；同类内随机打乱，不再按工号/职务顺序固定取人
+    function candidatePool(u, used) {
+        var free = [], occupied = [];
+        unitCandidates(u).forEach(function (t) { (used[t.id] ? occupied : free).push(t); });
+        return shuffleArr(free).concat(shuffleArr(occupied));
+    }
+
+    // ========== 场外监考（负责全部考场） ==========
+    var OUTSIDE_KEY = 'sj_exam_invig_outside';
+    var outsideIdsCache = [];
+
+    function hasSupportPosition(t) {
+        // 统一口径：任教类别优先，其次职务/职称；部门（如「财务·超市」）不参与判断
+        return !SJ.Utils.isTeachingStaff(t);
+    }
+    // 场外监考人选：只在「查看老师」下拉里被关闭开关（不监考）的人，以及已标记为场外监考的人
+    function outsideCandidates() {
+        var noJoin = getNoJoinIds();
+        var outside = getOutsideIds();
+        return allTeachers.filter(function (t) {
+            if (hasSupportPosition(t)) return false;
+            if (outside.indexOf(t.id) >= 0) return true;    // 已标记为场外监考的始终保留在列表里
+            return noJoin.indexOf(t.id) >= 0;
+        });
+    }
+    function outsideStorageKey() {
+        return String(term || '') + '||' + String(state.examName || '');
+    }
+    function getOutsideIds() {
+        var m = {};
+        try { m = SJ.Store.getJSON(OUTSIDE_KEY) || {}; } catch (e) {}
+        var a = m[outsideStorageKey()];
+        return Array.isArray(a) ? a.filter(function (x) { return !!x; }) : [];
+    }
+    function saveOutsideIds(ids) {
+        var m = {};
+        try { m = SJ.Store.getJSON(OUTSIDE_KEY) || {}; } catch (e) {}
+        ids = (ids || []).filter(function (x) { return !!x; });
+        if (ids.length) m[outsideStorageKey()] = ids; else delete m[outsideStorageKey()];
+        try { SJ.Store.setJSON(OUTSIDE_KEY, m); } catch (e) {}
+    }
+
+    // ========== 参与监考开关（查看老师下拉里的“监考 / 不监考”） ==========
+    var NOJOIN_KEY = 'sj_exam_invig_nojoin';
+    var noJoinIdsCache = [];
+    function getNoJoinIds() {
+        var m = {};
+        try { m = SJ.Store.getJSON(NOJOIN_KEY) || {}; } catch (e) {}
+        var a = m[outsideStorageKey()];
+        return Array.isArray(a) ? a.filter(function (x) { return !!x; }) : [];
+    }
+    function saveNoJoinIds(ids) {
+        var m = {};
+        try { m = SJ.Store.getJSON(NOJOIN_KEY) || {}; } catch (e) {}
+        ids = (ids || []).filter(function (x) { return !!x; });
+        if (ids.length) m[outsideStorageKey()] = ids; else delete m[outsideStorageKey()];
+        try { SJ.Store.setJSON(NOJOIN_KEY, m); } catch (e) {}
+    }
+    function usedInsideLabels() {
+        var m = {};
+        records.forEach(function (r) {
+            var label = recordKeyLabel(r.classId);
+            (r.teachers || []).forEach(function (id) { if (id && !m[id]) m[id] = label; });
+        });
+        return m;
+    }
+    // 记录键 → 考场/班级名称（用于“已安排监考 考场一”提示）
+    function recordKeyLabel(key) {
+        if (String(key).indexOf('ROOM:') === 0) {
+            var no = parseInt(String(key).slice(5), 10);
+            return (no > 0) ? roomName(no - 1) : '其他考场';
+        }
+        var c = classMap[key];
+        return c ? (c.name || '其他考场') : '其他考场';
+    }
+    // 场外监考不分考场：负责全部考场，逐人标记“监考 / 不监考”
+    function renderOutside() {
+        var selected = getOutsideIds();
+        outsideIdsCache = selected;
+        var inside = usedInsideLabels();
+        var cands = outsideCandidates().sort(function (a, b) { return SJ.Utils.compareStaff(a, b); });
+        var html = '';
+        cands.forEach(function (t) {
+            var on = selected.indexOf(t.id) >= 0;
+            var used = inside[t.id];
+            html += '<div class="ei-outside-chip' + (on ? ' active' : '') + '">' +
+                '<span class="ei-outside-name">' + esc(t.name || '') + '</span>' +
+                (used ? '<span class="ei-outside-used">已安排监考 ' + esc(used) + '</span>' : '') +
+                '<button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-outline-secondary') +
+                ' ei-outside-toggle" data-id="' + esc(t.id) + '"' + (used ? ' disabled' : '') + '>' +
+                (on ? '不监考场外' : '场外监考') + '</button></div>';
+        });
+        $('#ei-outside-body').html(html || '<span class="text-muted">暂无需要安排场外监考的人员（在「查看老师」下拉里关闭开关的老师会显示在这里）</span>');
+    }
+
+    // ========== 筛选 ==========
+    function getFilteredClasses() {
+        var kw = $.trim(state.keyword);
+        return allClasses.filter(function (c) {
+            if (state.classId && c.id !== state.classId) return false;
+            var gn = gradeMap[c.gradeId] || '';
+            if (kw && String(c.name || '').indexOf(kw) < 0 && gn.indexOf(kw) < 0) return false;
+            return true;
+        }).sort(function (a, b) {
+            var oa = SJ.Utils.gradeOrderByName(gradeMap[a.gradeId] || '');
+            var ob = SJ.Utils.gradeOrderByName(gradeMap[b.gradeId] || '');
+            if (oa !== ob) return oa - ob;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN', { numeric: true });
+        });
+    }
+
+    // 本场考试中，已被“其他班级”占用的老师
+    function usedByOther(key) {
+        var map = {};
+        var byRoom = roomsActive();
+        records.forEach(function (r) {
+            if (r.classId === key) return;
+            var isRoomKey = String(r.classId).indexOf('ROOM:') === 0;
+            if (byRoom !== isRoomKey) return;   // 按考场编排时忽略旧的按班级记录，反之亦然
+            (r.teachers || []).forEach(function (tid) { if (tid) map[tid] = r.classId; });
+        });
+        return map;
+    }
+
+    // ========== 考场/班级单元（已编排考场时，按考场安排监考） ==========
+    function roomsActive() {
+        return !!(roomState.rooms && roomState.rooms.length);
+    }
+    function unitClassObjs(u) {
+        if (!u.isRoom) return u.classRef ? [u.classRef] : [];
+        return (u.classIds || []).map(function (id) { return classMap[id]; }).filter(Boolean);
+    }
+    function unitNeedChinese(u) {
+        return unitClassObjs(u).some(function (c) {
+            var g = classGroup(c);
+            return g === 'pre' || g === 'read';
+        });
+    }
+    function unitRequiredCount(u) {
+        var need = 1;
+        unitClassObjs(u).forEach(function (c) { if (requiredCount(c) > need) need = requiredCount(c); });
+        return need;
+    }
+    function unitCandidates(u, relaxed) {
+        var needChinese = unitNeedChinese(u);
+        var cs = unitClassObjs(u);
+        return allTeachers.filter(function (t) {
+            if (hasSupportPosition(t)) return false;         // 后勤不参与监考
+            for (var i = 0; i < cs.length; i++) {
+                if (isHeadTeacherOf(t, cs[i])) return false;      // 不能是本班班主任
+                if (!relaxed && teachesClass(t, cs[i].id)) return false;     // 不能是本班学科（任课）老师
+            }
+            if (needChinese && !isChineseTeacher(t)) return false;
+            return true;
+        });
+    }
+    // 已保存的监考老师为何不再符合规则（用于下拉提示）
+    function ineligibleReason(u, t) {
+        if (!t) return '教师不存在';
+        var cs = unitClassObjs(u);
+        for (var i = 0; i < cs.length; i++) {
+            if (isHeadTeacherOf(t, cs[i])) return '本班班主任';
+            if (teachesClass(t, cs[i].id)) return '本班任课老师';
+        }
+        if (unitNeedChinese(u) && !isChineseTeacher(t)) return '需中文老师';
+        return '';
+    }
+    function keyLabel(key) {
+        if (String(key).indexOf('ROOM:') === 0) {
+            var no = String(key).slice(5);
+            var r = roomState.rooms.filter(function (x, i) { return String(x.roomNo || (i + 1)) === no; })[0];
+            return r ? (r.name || '其他考场') : '其他考场';
+        }
+        var c = classMap[key];
+        return c ? (c.name || '其他班级') : '其他班级';
+    }
+    function filterByTeacher(list) {
+        if (!state.teacherId) return list;
+        return list.filter(function (u) {
+            var rec = recMap[u.key] || {};
+            return (rec.teachers || []).indexOf(state.teacherId) >= 0;
+        });
+    }
+    function buildUnits() {
+        if (roomsActive()) {
+            var kw = $.trim(state.keyword);
+            var list = roomState.rooms.map(function (r, i) {
+                var cids = (r.classIds || []).slice();
+                var cs = cids.map(function (id) { return classMap[id]; }).filter(Boolean);
+                var gs = [];
+                cs.forEach(function (c) {
+                    var g = gradeMap[c.gradeId] || '';
+                    if (g && gs.indexOf(g) < 0) gs.push(g);
+                });
+                // 班主任取自班主任管理（写入班级的 headTeacher/headTeacherId）
+                var hts = [];
+                cs.forEach(function (c) {
+                    var ht = String(c.headTeacher || '').trim() || (c.headTeacherId && teacherMap[c.headTeacherId] ? String(teacherMap[c.headTeacherId].name || '').trim() : '');
+                    if (ht && hts.indexOf(ht) < 0) hts.push(ht);
+                });
+                return {
+                    key: 'ROOM:' + (r.roomNo || (i + 1)),
+                    isRoom: true,
+                    room: r,
+                    name: r.name || ('考场' + (i + 1)),
+                    classIds: cids,
+                    classRef: null,
+                    classNames: cs.map(function (c) { return (gradeMap[c.gradeId] || '') + (c.name || ''); }).join('、') || '—',
+                    gradeText: gs.join('、') || '未分类',
+                    headTeacherText: hts.join('、') || '未设置',
+                    studentCount: (r.students && r.students.length) || studentsOfClasses(cids).length,
+                    sortNo: r.roomNo || (i + 1)
+                };
+            }).filter(function (u) {
+                if (state.classId && u.classIds.indexOf(state.classId) < 0) return false;
+                if (kw && (u.name || '').indexOf(kw) < 0 && u.classNames.indexOf(kw) < 0 && u.gradeText.indexOf(kw) < 0) return false;
+                return true;
+            }).sort(function (a, b) { return a.sortNo - b.sortNo; });
+            return filterByTeacher(list);
+        }
+        return filterByTeacher(getFilteredClasses().map(function (c) {
+            return {
+                key: c.id,
+                isRoom: false,
+                classRef: c,
+                name: c.name || '',
+                classNames: c.name || '',
+                gradeText: gradeMap[c.gradeId] || '未分类',
+                headTeacherText: c.headTeacher || (c.headTeacherId && teacherMap[c.headTeacherId] ? teacherMap[c.headTeacherId].name : '') || '未设置',
+                studentCount: studentsOfClasses([c.id]).length,
+                sortNo: 0
+            };
+        }));
+    }
+
+    // ========== 保存 ==========
+    function saveSlots(classId, teachersArr) {
+        var all = SJ.Dao.list(SJ.KEYS.INVIGILATION) || [];
+        var idx = -1;
+        for (var i = 0; i < all.length; i++) {
+            if (all[i].term === term && all[i].examName === state.examName && all[i].classId === classId) { idx = i; break; }
+        }
+        var rec = {
+            id: idx >= 0 ? all[idx].id : SJ.Utils.genId('EI'),
+            term: term,
+            examName: state.examName,
+            classId: classId,
+            teachers: teachersArr,
+            updateTime: SJ.Utils.today()
+        };
+        if (idx >= 0) all[idx] = rec; else all.push(rec);
+        SJ.Dao.save(SJ.KEYS.INVIGILATION, all);
+        loadRecs();
+    }
+
+    // ========== 自动安排 ==========
+    function runAutoAssign(targets) {
+        if (!state.examName) { SJ.Utils.alert('请先选择考试类型'); return; }
+        if (!roomsActive()) { SJ.Utils.alert('请先完成考场编排（点击「考场编排」并确定），再自动安排监考'); return; }
+        targets = targets || buildUnits();
+        if (!targets.length) { SJ.Utils.alert('当前筛选条件下没有' + (roomsActive() ? '考场' : '班级')); return; }
+
+        var all = SJ.Dao.list(SJ.KEYS.INVIGILATION) || [];
+        var targetKeys = {};
+        targets.forEach(function (u) { targetKeys[u.key] = true; });
+
+        var curRecs = {};
+        all.forEach(function (r) {
+            if (r.term === term && r.examName === state.examName) curRecs[r.classId] = r;
+        });
+
+        // 本场考试已被“不在本次范围”的单元占用的老师
+        var used = {};
+        // 已安排为场外监考的老师不再参与场内监考
+        getOutsideIds().forEach(function (id) { if (id) used[id] = true; });
+        // 在「查看老师」下拉里标记为“不监考”的老师也不参与自动安排
+        getNoJoinIds().forEach(function (id) { if (id) used[id] = true; });
+        var byRoom = roomsActive();
+        Object.keys(curRecs).forEach(function (k) {
+            if (targetKeys[k]) return;
+            if (byRoom !== (String(k).indexOf('ROOM:') === 0)) return;
+            (curRecs[k].teachers || []).forEach(function (tid) { if (tid) used[tid] = true; });
+        });
+
+        var kept = all.filter(function (r) {
+            return !(r.term === term && r.examName === state.examName && targetKeys[r.classId]);
+        });
+
+        // 记录“目标考场以外”的占用（场外/不监考/其他考场已安排），供重新编排时使用
+        var baseUsed = {};
+        Object.keys(used).forEach(function (k) { if (used[k]) baseUsed[k] = true; });
+
+        var recsByUnit = {};
+        targets.forEach(function (u) {
+            // 按等级优先取人：中文 → 缅文 → 佤文，同等级内随机
+            var cands = sortPoolByRank(candidatePool(u, used));
+            var picked = [];
+            var need = unitRequiredCount(u);
+            var pool = cands.filter(function (t) { return !used[t.id]; });
+            for (var k = 0; k < need && pool.length; k++) {
+                // 男女优先：缺男排男、缺女排女（跨等级也先保证1男1女）
+                var pickIdx = pickIndexByGender(pool, picked);
+                var chosen = pool.splice(pickIdx, 1)[0];
+                picked.push(chosen.id);
+                used[chosen.id] = true;
+            }
+            var rec = {
+                id: (curRecs[u.key] && curRecs[u.key].id) || SJ.Utils.genId('EI'),
+                term: term,
+                examName: state.examName,
+                classId: u.key,
+                teachers: picked,
+                updateTime: SJ.Utils.today()
+            };
+            recsByUnit[u.key] = rec;
+            kept.push(rec);
+        });
+
+        // 人数不足：先判断“全部门槛不变”时是否其实排得下，再决定是否放宽学科限制
+        var shortUnits = targets.filter(function (u) {
+            return (recsByUnit[u.key].teachers || []).length < unitRequiredCount(u);
+        });
+        var relaxedInfo = {};
+        if (shortUnits.length) {
+            var candCount = {};
+            targets.forEach(function (u) {
+                candCount[u.key] = unitCandidates(u).filter(function (t) { return !baseUsed[t.id]; }).length;
+            });
+            // 方案优选：先看缺人多少，再看男女搭配差的考场数
+            function betterArrange(x, y) {
+                if (x.shortPeople !== y.shortPeople) return x.shortPeople < y.shortPeople;
+                if (x.genderBad !== y.genderBad) return x.genderBad < y.genderBad;
+                return x.shortCount < y.shortCount;
+            }
+            var strictBest = attemptAssign(targets.slice().sort(function (a, b) {
+                return candCount[a.key] - candCount[b.key];
+            }), baseUsed);
+            for (var tryN = 0; tryN < 200; tryN++) {
+                var alt = attemptAssign(shuffleArr(targets.slice()), baseUsed);
+                if (betterArrange(alt, strictBest)) strictBest = alt;
+            }
+            targets.forEach(function (u) {
+                var rec = recsByUnit[u.key];
+                rec.teachers = (strictBest.byKey[u.key] || []).slice();
+                rec.updateTime = SJ.Utils.today();
+            });
+            // 按“严格规则下的最优结果”重新统计缺人考场，避免漏补
+            shortUnits = targets.filter(function (u) {
+                return (recsByUnit[u.key].teachers || []).length < unitRequiredCount(u);
+            });
+            // 严格规则确实排不满：对缺人考场放宽“本班学科（任课）老师”限制，用剩余老师依次补满
+            if (shortUnits.length) {
+                var finalUsed = {};
+                Object.keys(baseUsed).forEach(function (k) { if (baseUsed[k]) finalUsed[k] = true; });
+                targets.forEach(function (u) {
+                    (recsByUnit[u.key].teachers || []).forEach(function (id) { if (id) finalUsed[id] = true; });
+                });
+                shortUnits.forEach(function (u) {
+                    var rec = recsByUnit[u.key];
+                    var lack = unitRequiredCount(u) - (rec.teachers || []).length;
+                    if (lack <= 0) return;
+                    var cands = sortPoolByRank(unitCandidates(u, true).filter(function (t) { return !finalUsed[t.id]; }));
+                    var added = [];
+                    while (added.length < lack && cands.length) {
+                        var idx = pickIndexByGender(cands, rec.teachers || []);
+                        var t = cands.splice(idx, 1)[0];
+                        rec.teachers.push(t.id);
+                        finalUsed[t.id] = true;
+                        added.push(t.id);
+                    }
+                    if (added.length) relaxedInfo[u.key] = added;
+                    rec.updateTime = SJ.Utils.today();
+                });
+                shortUnits = targets.filter(function (u) {
+                    return (recsByUnit[u.key].teachers || []).length < unitRequiredCount(u);
+                });
+                if (shortUnits.length || Object.keys(relaxedInfo).length) {
+                    showShortageModal(targets, recsByUnit, kept, shortUnits, sortPoolByRank(remainingTeachers(finalUsed)), baseUsed, relaxedInfo);
+                    return;
+                }
+            }
+        }
+
+        // 重排成功：若“人数不足”弹窗还开着，直接关掉
+        var smEl = document.getElementById('eiShortageModal');
+        if (smEl && smEl.classList.contains('show')) {
+            bootstrap.Modal.getOrCreateInstance(smEl).hide();
+        }
+        SJ.Dao.save(SJ.KEYS.INVIGILATION, kept);
+        loadRecs();
+        render();
+        var fullNeed = 0, shortNeed = 0, threeCount = 0;
+        targets.forEach(function (u) {
+            var n = (recsByUnit[u.key].teachers || []).length;
+            if (n >= unitRequiredCount(u)) fullNeed++; else shortNeed++;
+            if (n >= 3) threeCount++;
+        });
+        var unitWord = roomsActive() ? '考场' : '班级';
+        var msg = '已处理 ' + targets.length + ' 个' + unitWord + '：满足最低人数 ' + fullNeed + ' 个';
+        if (threeCount) msg += '，其中 3 人监考 ' + threeCount + ' 个';
+        if (shortNeed) msg += '，人数不足 ' + shortNeed + ' 个';
+        SJ.Utils.alert(msg);
+    }
+
+    // ========== 人数不足：随机补排剩余老师（中文优先） ==========
+    // 剩余可补排的老师：排除后勤岗位、场外监考、不监考，以及本次已安排的老师
+    function remainingTeachers(used) {
+        return allTeachers.filter(function (t) {
+            return !used[t.id] && !hasSupportPosition(t);
+        });
+    }
+    function teacherRank(t) {
+        return SJ.Utils.staffRank ? SJ.Utils.staffRank(t) : 1;
+    }
+    function rankGroupName(t) {
+        var r = teacherRank(t);
+        return r === 3 ? '缅英文老师' : (r === 4 ? '佤文老师' : (r === 1 ? '行政教辅' : '中文老师'));
+    }
+    // 中文老师（含校领导）优先，其次缅英文、佤文；同等级内随机
+    function sortPoolByRank(pool) {
+        var out = [], rest = pool.slice();
+        [0, 1, 2, 3, 4].forEach(function (r) {
+            var g = rest.filter(function (t) { return teacherRank(t) === r; });
+            rest = rest.filter(function (t) { return teacherRank(t) !== r; });
+            out = out.concat(shuffleArr(g));
+        });
+        return out.concat(shuffleArr(rest));
+    }
+    // 候选排序：中文老师优先，同等级内随机
+    function orderedCandidates(list) {
+        var out = [], rest = list.slice();
+        [0, 1, 2, 3, 4].forEach(function (r) {
+            var g = rest.filter(function (t) { return teacherRank(t) === r; });
+            rest = rest.filter(function (t) { return teacherRank(t) !== r; });
+            out = out.concat(shuffleArr(g));
+        });
+        return out.concat(shuffleArr(rest));
+    }
+    // 试排一次：本班班主任、任课老师、低年级须中文老师等门槛全部不变
+    function attemptAssign(order, baseUsed) {
+        var used = {};
+        Object.keys(baseUsed).forEach(function (k) { if (baseUsed[k]) used[k] = true; });
+        var byKey = {}, shortPeople = 0, shortCount = 0, genderBad = 0;
+        order.slice().sort(function (a, b) {
+            return (unitNeedChinese(a) ? 0 : 1) - (unitNeedChinese(b) ? 0 : 1);
+        }).forEach(function (u) {
+            var need = unitRequiredCount(u);
+            var cands = orderedCandidates(unitCandidates(u).filter(function (t) { return !used[t.id]; }));
+            var pool = cands.slice();
+            var picked = [];
+            for (var k = 0; k < need && pool.length; k++) {
+                var idx = pickIndexByGender(pool, picked);
+                picked.push(pool.splice(idx, 1)[0].id);
+            }
+            picked.forEach(function (id) { used[id] = true; });
+            var mc = 0, fc = 0;
+            picked.forEach(function (id) {
+                var g = teacherGender(teacherMap[id]);
+                if (g === 'M') mc++; else if (g === 'F') fc++;
+            });
+            if (picked.length >= 2 && (mc === 0 || fc === 0)) genderBad++;
+            byKey[u.key] = picked;
+            var lack = need - picked.length;
+            if (lack > 0) { shortPeople += lack; shortCount++; }
+        });
+        return { byKey: byKey, shortPeople: shortPeople, shortCount: shortCount, genderBad: genderBad };
+    }
+    // 说明某位剩余老师为什么排不进这个考场
+    function ineligibleWhy(u, t, relaxed) {
+        var cs = unitClassObjs(u);
+        for (var i = 0; i < cs.length; i++) {
+            if (isHeadTeacherOf(t, cs[i])) return (cs[i].name || '本班') + '班主任';
+            if (!relaxed && teachesClass(t, cs[i].id)) return (cs[i].name || '本班') + '任课老师';
+        }
+        if (unitNeedChinese(u) && !isChineseTeacher(t)) return '低年级考场需中文老师';
+        return '不符合条件';
+    }
+    function shortageBodyHtml(targets, recsByUnit, shortUnits, pool, relaxedInfo) {
+        var unitWord = roomsActive() ? '考场' : '班级';
+        relaxedInfo = relaxedInfo || {};
+        var relaxedKeys = Object.keys(relaxedInfo);
+        var relaxedHtml = relaxedKeys.map(function (k) {
+            var u = null;
+            for (var i = 0; i < targets.length; i++) { if (targets[i].key === k) { u = targets[i]; break; } }
+            var names = relaxedInfo[k].map(function (id) {
+                var t = teacherMap[id];
+                return t ? (String(t.name || '').trim() || '未命名') : '';
+            }).filter(Boolean);
+            return '<div class="ei-note-row">· <b>' + esc(u ? (u.name || u.classNames || keyLabel(u.key)) : k) + '</b>：' + esc(names.join('、')) + '</div>';
+        }).join('');
+        // 已全部排满，但有考场放宽了学科限制
+        if (!shortUnits.length) {
+            return '<div class="ei-note-body">' +
+                '<div>共 ' + targets.length + ' 个' + unitWord + '（每个' + unitWord + '需 ' + invigCfg.need + ' 名），已<b class="ei-t-ok">全部排满</b>。</div>' +
+                '<div class="ei-mt-6">其中 <b class="ei-t-warn">' + relaxedKeys.length + ' 个' + unitWord + '因老师不足</b>，放宽了「本班学科老师」限制补满：</div>' +
+                '<div class="ei-note-warn">' + relaxedHtml + '</div>' +
+                '<div class="ei-t-muted">班主任、低年级须中文老师等其余门槛不变。点「确定」保存，或点「重排监考」重新安排。</div>' +
+                '</div>';
+        }
+        var shortHtml = shortUnits.map(function (u) {
+            var lack = unitRequiredCount(u) - (recsByUnit[u.key].teachers || []).length;
+            var why = pool.map(function (t) {
+                return (String(t.name || '').trim() || '未命名') + '（' + ineligibleWhy(u, t, true) + '）';
+            });
+            return '<div class="ei-note-row">· <b>' + esc(u.name || u.classNames || keyLabel(u.key)) + '</b>：缺 ' + lack + ' 人' +
+                '<div class="ei-short-why">' +
+                (why.length ? '剩余老师均无法排入：' + esc(why.join('；')) : '已没有未安排的老师') +
+                '</div></div>';
+        }).join('');
+        var nameHtml = ['中文老师', '缅文老师', '佤文老师'].map(function (g) {
+            var names = pool.filter(function (t) { return rankGroupName(t) === g; })
+                .map(function (t) { return String(t.name || '').trim(); }).filter(Boolean);
+            return '<div class="ei-note-row"><b>' + g + '</b>（' + names.length + ' 人）：' + (names.length ? esc(names.join('、')) : '—') + '</div>';
+        }).join('');
+        return '<div class="ei-note-body">' +
+            '<div>共 ' + targets.length + ' 个' + unitWord + '（每个' + unitWord + '需 ' + invigCfg.need + ' 名），其中 <b class="ei-t-warn">' + shortUnits.length + ' 个' + unitWord + '人数不足</b>：</div>' +
+            '<div class="ei-note-warn">' + shortHtml + '</div>' +
+            (relaxedKeys.length ? '<div class="ei-mt-8 ei-t-warn">另有 ' + relaxedKeys.length + ' 个' + unitWord + '已放宽「本班学科老师」限制补满：</div>' +
+            '<div class="ei-note-warn">' + relaxedHtml + '</div>' : '') +
+            '<div class="ei-mt-8">本次未安排上的老师（共 ' + pool.length + ' 人，重新编排时优先中文老师）：</div>' +
+            '<div class="ei-note-plain">' + nameHtml + '</div>' +
+            '<div class="ei-t-muted">点「重排监考」重新安排，点「确定」保存当前结果。</div>' +
+            '</div>';
+    }
+    function ensureShortageModal() {
+        if ($('#eiShortageModal').length) return;
+        $('body').append(
+            '<div class="modal fade" id="eiShortageModal" tabindex="-1">' +
+            '  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">' +
+            '    <div class="modal-content">' +
+            '      <div class="modal-header">' +
+            '        <h5 class="modal-title">监考老师人数不足</h5>' +
+            '        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>' +
+            '      </div>' +
+            '      <div class="modal-body" id="ei-shortage-body"></div>' +
+            '      <div class="modal-footer">' +
+            '        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>' +
+            '        <button type="button" class="btn btn-outline-primary btn-sm" id="ei-shortage-retry">重排监考</button>' +
+            '        <button type="button" class="btn btn-primary btn-sm" id="ei-shortage-random">确定</button>' +
+            '      </div>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>'
+        );
+    }
+    function showShortageModal(targets, recsByUnit, kept, shortUnits, pool, baseUsed, relaxedInfo) {
+        ensureShortageModal();
+        $('#eiShortageModal .modal-title').text(shortUnits.length ? '监考老师人数不足' : '监考安排提醒');
+        $('#ei-shortage-body').html(shortageBodyHtml(targets, recsByUnit, shortUnits, pool, relaxedInfo));
+        var $btn = $('#ei-shortage-random');
+        $btn.text('确定');
+        $btn.off('click.eiShort').on('click.eiShort', function () {
+            // 确定：保存当前显示的编排结果
+            SJ.Dao.save(SJ.KEYS.INVIGILATION, kept);
+            loadRecs();
+            render();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('eiShortageModal')).hide();
+        });
+        $('#ei-shortage-retry').off('click.eiRetry').on('click.eiRetry', function () {
+            runAutoAssign(targets);
+        });
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('eiShortageModal')).show();
+    }
+
+    // ========== 页面骨架 ==========
+    var examOptions = examTypes.length
+        ? examTypes.map(function (e) {
+            return '<option value="' + esc(e.name) + '"' + (e.name === state.examName ? ' selected' : '') + '>' + esc(e.name) + '</option>';
+        }).join('')
+        : '<option value="">（暂无考试类型）</option>';
+    // 学校实际开办年级 = 名册中已有班级的年级（没有班级的年级不显示、不参与规则）
+    var offeredGradeIds = {};
+    allClasses.forEach(function (c) { if (c.gradeId) offeredGradeIds[c.gradeId] = true; });
+
+    // 按实际开办年级生成规则说明（不写死年级）
+    var offered = { pre: [], read: [], mid: [], high: [], other: [] };
+    allGrades.slice().sort(function (a, b) {
+        return SJ.Utils.gradeOrderByName(a.name || '') - SJ.Utils.gradeOrderByName(b.name || '');
+    }).forEach(function (g) {
+        if (!offeredGradeIds[g.id]) return;         // 只统计名册中实际有班级的年级
+        var name = String(g.name || '').trim();
+        if (!name) return;
+        var lv = gradeLevel(name);
+        var key = lv === 0 ? 'pre' : (lv >= 1 && lv <= 2) ? 'read' : (lv >= 3 && lv <= 4) ? 'mid' : (lv >= 5 ? 'high' : 'other');
+        offered[key].push(name);
+    });
+    var preReadNames = offered.pre.concat(offered.read);
+    var ruleHintHtml = buildRuleHint();
+    function buildRuleHint() {
+        var parts = [];
+        parts.push('当前设置：每个考场/班级需 <b>' + invigCfg.need + ' 名</b>监考（可在「设置」中修改）');
+        if (preReadNames.length) parts.push('<b>' + esc(preReadNames.join('、')) + '</b> 须安排中文老师（需读题）');
+        return '规则：' + parts.join('；') + '。所有考场/班级均不得安排 <b>本班班主任</b>、<b>本班学科（任课）老师</b>（<b>体育老师除外</b>）。';
+    }
+
+    $content.html(
+        '<div class="page-shell">' +
+        '  <p class="ei-hint" id="ei-rule-hint" style="display:none;">' + ruleHintHtml + '</p>' +
+        '  <div class="panel">' +
+        '    <div class="panel-toolbar ei-toolbar ei-room-toolbar">' +
+        '      <div class="search-box">' +
+        '        <select class="form-select form-select-sm" id="ei-exam">' + examOptions + '</select>' +
+        '        <select class="form-select form-select-sm" id="ei-class"><option value="">全部班级</option></select>' +
+        '        <div class="ei-teacher-dd" id="ei-teacher-dd">' +
+        '          <button type="button" class="ei-teacher-btn" id="ei-teacher-btn">查看老师</button>' +
+        '        </div>' +
+        '        <input type="text" class="form-control form-control-sm" id="ei-kw" data-auto-sized="1" placeholder="搜索班级名称">' +
+        '      </div>' +
+        '      <div class="btn-group-action">' +
+        '        <button class="btn btn-outline-dark btn-sm" id="ei-setting">设置</button>' +
+        '        <button class="btn btn-outline-primary btn-sm" id="ei-room-plan">考场编排</button>' +
+        '        <button class="btn btn-outline-success btn-sm" id="ei-room-list">考场名单</button>' +
+        '        <select class="form-select form-select-sm" id="ei-export-mode" title="导出方式：综合=全部考场一个工作表；分工作表=每个考场一个工作表">' +
+        '          <option value="all">综合</option>' +
+        '          <option value="sheets">分工作表</option>' +
+        '        </select>' +
+        '        <button class="btn btn-outline-info btn-sm" id="ei-room-export">导出</button>' +
+        '        <button class="btn btn-primary btn-sm" id="ei-auto">自动安排监考</button>' +
+        '        <button class="btn btn-outline-secondary btn-sm" id="ei-clear">清除监考安排</button>' +
+        '      </div>' +
+        '    </div>' +
+        '    <div class="ei-stats" id="ei-stats"></div>' +
+        '    <div class="table-card">' +
+        '      <table class="data-table ei-table">' +
+        '        <thead><tr>' +
+        '          <th style="width:5%;">序号</th><th style="width:10%;">年级</th><th style="width:17%;">班级</th>' +
+        '          <th style="width:11%;">班主任</th><th style="width:13%;">监考老师 1</th><th style="width:13%;">监考老师 2</th><th style="width:13%;">监考老师 3</th>' +
+        '          <th style="width:8%;">状态</th><th style="width:10%;">操作</th>' +
+        '        </tr></thead>' +
+        '        <tbody id="ei-body"></tbody>' +
+        '      </table>' +
+        '    </div>' +
+        '    <div class="ei-outside">' +
+        '      <div class="ei-outside-head">' +
+        '        <b>场外监考</b>' +
+        '        <div class="ei-outside-body" id="ei-outside-body"></div>' +
+        '        <button class="btn btn-outline-secondary btn-sm" id="ei-outside-clear" type="button">清除全部</button>' +
+        '      </div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>'
+    );
+    // 「查看老师」下拉面板挂到 body（避免被工具栏/面板的 overflow 裁切）
+    if (!$('#ei-teacher-menu').length) {
+        $('body').append('<div class="ei-teacher-menu" id="ei-teacher-menu"><div class="ei-teacher-list" id="ei-teacher-list"></div></div>');
+    }
+
+    // 班级筛选联动
+    function fillClassFilter() {
+        var list = allClasses.slice();
+        list.sort(function (a, b) {
+            var oa = SJ.Utils.gradeOrderByName(gradeMap[a.gradeId] || '');
+            var ob = SJ.Utils.gradeOrderByName(gradeMap[b.gradeId] || '');
+            if (oa !== ob) return oa - ob;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN', { numeric: true });
+        });
+        $('#ei-class').html('<option value="">全部班级</option>' + list.map(function (c) {
+            var label = (gradeMap[c.gradeId] || '') + (c.name || '');
+            return '<option value="' + esc(c.id) + '"' + (c.id === state.classId ? ' selected' : '') + '>' + esc(label) + '</option>';
+        }).join(''));
+        if (state.classId && !list.some(function (c) { return c.id === state.classId; })) {
+            state.classId = '';
+            $('#ei-class').val('');
+        }
+    }
+    fillClassFilter();
+
+    // 查看老师：选中后表格只显示该老师所在考场/班级；下拉里可直接切换「监考 / 不监考」
+    // 某位老师在本场考试的状态：已安排监考 考场一 / 监考 / 不监考
+    function teacherStatus(tid) {
+        var rooms = [];
+        records.forEach(function (r) {
+            if ((r.teachers || []).indexOf(tid) >= 0) {
+                var lb = recordKeyLabel(r.classId);
+                if (rooms.indexOf(lb) < 0) rooms.push(lb);
+            }
+        });
+        if (rooms.length) return { text: '已安排监考 ' + rooms.join('、'), inside: true, off: false };
+        if (outsideIdsCache.indexOf(tid) >= 0) return { text: '场外监考', inside: false, off: false };
+        if (noJoinIdsCache.indexOf(tid) >= 0) return { text: '不监考', inside: false, off: true };
+        return { text: '监考', inside: false, off: false };
+    }
+    function renderTeacherMenu() {
+        noJoinIdsCache = getNoJoinIds();
+        outsideIdsCache = getOutsideIds();
+        // 列出除后勤外的所有教职工（含校领导），后勤不参与监考
+        var list = allTeachers.filter(function (t) { return !hasSupportPosition(t); })
+            .sort(function (a, b) { return SJ.Utils.compareStaff(a, b); });
+        var html = '<div class="ei-teacher-row' + (!state.teacherId ? ' active' : '') + '" data-id="">' +
+            '<span class="ei-teacher-name">全部老师</span>' +
+            '<span class="ei-teacher-status">不筛选</span></div>';
+        list.forEach(function (t, idx) {
+            var st = teacherStatus(t.id);
+            var checked = st.inside || !st.off;
+            var tip = st.inside ? '已安排监考，如需取消请先清除该考场监考'
+                : '开启=参与监考，关闭=不监考（关闭后会出现在下方「场外监考」区）';
+            html += '<div class="ei-teacher-row' + (t.id === state.teacherId ? ' active' : '') + '" data-id="' + esc(t.id) + '">' +
+                '<span class="ei-teacher-name" title="' + esc(t.name || '') + '">' + esc(t.name || '') + '</span>' +
+                '<span class="ei-teacher-status' + (st.inside ? ' inside' : (st.off ? ' off' : '')) + '">' + esc(st.text) + '</span>' +
+                '<div class="ei-teacher-switch-wrap form-check form-switch" title="' + tip + '">' +
+                '  <input class="form-check-input ei-teacher-switch" type="checkbox" role="switch" id="ei_sw_' + idx + '" data-id="' + esc(t.id) + '"' +
+                (checked ? ' checked' : '') + (st.inside ? ' disabled' : '') + '>' +
+                '  <label class="form-check-label ei-teacher-switch-text ' + (checked ? 'on' : 'off') + '" for="ei_sw_' + idx + '">' + (checked ? '监考' : '不监考') + '</label>' +
+                '</div>' +
+                '</div>';
+        });
+        $('#ei-teacher-list').html(html);
+        var sel = state.teacherId ? teacherMap[state.teacherId] : null;
+        $('#ei-teacher-btn').text(sel ? (sel.name || '查看老师') : '查看老师');
+    }
+    renderTeacherMenu();
+
+    // ========== 渲染列表 ==========
+    function buildSlotSelect(u, slot, current, cands) {
+        var usedOther = usedByOther(u.key);
+        var html = '<select class="form-select form-select-sm ei-slot" data-unit-key="' + esc(u.key) + '" data-slot="' + slot + '">' +
+            '<option value="">— 未安排 —</option>';
+        // 显示全部教职工（含不带课/校领导，后勤除外）；不符合规则的置灰并标注原因，而不是直接隐藏
+        var list = allTeachers.filter(function (t) { return !hasSupportPosition(t); }).map(function (t) {
+            var why = '';
+            if (t.id !== current && usedOther[t.id]) why = '已安排监考 ' + recordKeyLabel(usedOther[t.id]);
+            if (!why && t.id !== current && outsideIdsCache.indexOf(t.id) >= 0) why = '已安排场外监考';
+            if (!why && t.id !== current && noJoinIdsCache.indexOf(t.id) >= 0) why = '不监考';
+            if (!why) why = ineligibleReason(u, t);
+            return { t: t, why: why };
+        });
+        // 分组：校领导 → 行政教辅 → 中文老师 → 缅英文老师 → 佤文老师 → 后勤；组内「可安排」在前、「不可安排」在后
+        var RANK_LABEL = { 0: '校领导', 1: '行政教辅', 2: '中文老师', 3: '缅英文老师', 4: '佤文老师', 5: '后勤' };
+        var RANK_ORDER = [0, 1, 2, 3, 4, 5];
+        var buckets = {};
+        list.forEach(function (x) {
+            var rk = SJ.Utils.staffCatRank ? SJ.Utils.staffCatRank(x.t) : 1;
+            (buckets[rk] = buckets[rk] || []).push(x);
+        });
+        var hasCurrent = false;
+        RANK_ORDER.forEach(function (rk) {
+            var arr = buckets[rk] || [];
+            if (!arr.length) return;
+            arr.sort(SJ.Utils.compareStaff ? function (a, b) {
+                return ((a.why ? 1 : 0) - (b.why ? 1 : 0)) || SJ.Utils.compareStaff(a.t, b.t);
+            } : function (a, b) { return (a.why ? 1 : 0) - (b.why ? 1 : 0); });
+            html += '<optgroup label="' + RANK_LABEL[rk] + '">';
+            arr.forEach(function (x) {
+                var t = x.t;
+                if (t.id === current) hasCurrent = true;
+                var dis = x.why && t.id !== current;
+                html += '<option value="' + esc(t.id) + '"' + (t.id === current ? ' selected' : '') + (dis ? ' disabled' : '') + '>' +
+                    esc(teacherLabel(t)) + (dis ? '（' + esc(x.why) + '）' : '') + '</option>';
+            });
+            html += '</optgroup>';
+        });
+        if (current && !hasCurrent) {
+            var ct = teacherMap[current];
+            var why = ineligibleReason(u, ct);
+            html += '<option value="' + esc(current) + '" selected>' + esc(ct ? teacherLabel(ct) : current) + '（不符合规则' + (why ? '：' + why : '') + '）</option>';
+        }
+        html += '</select>';
+        return html;
+    }
+
+    // 本场考试是否已有数据（监考安排或考场编排）：无数据时禁用导出与清除
+    function hasInvigData() {
+        return records.some(function (r) {
+            return (r.teachers || []).some(function (t) { return !!t; });
+        });
+    }
+    function examHasData() {
+        return hasInvigData() || !!roomState.rooms.length;
+    }
+    function updateEmptyGuard() {
+        SJ.Utils.emptyActionGuard(!examHasData(), ['#ei-room-export'], []);
+        SJ.Utils.emptyActionGuard(!hasInvigData(), [], ['#ei-clear']);
+    }
+
+    function render() {
+        $('#ei-rule-hint').html(buildRuleHint());
+        noJoinIdsCache = getNoJoinIds();
+        outsideIdsCache = getOutsideIds();
+        var units = buildUnits();
+        var bodyHtml = '';
+        var doneCount = 0, partialCount = 0, emptyCount = 0, readCount = 0;
+
+        units.forEach(function (u, idx) {
+            var chineseNeed = unitNeedChinese(u);
+            if (chineseNeed) readCount++;
+            var rec = recMap[u.key] || {};
+            var slots = [
+                (rec.teachers || [])[0] || '',
+                (rec.teachers || [])[1] || '',
+                (rec.teachers || [])[2] || ''
+            ];
+            var cands = unitCandidates(u);
+            var usedOther = usedByOther(u.key);
+            var need = unitRequiredCount(u);
+            var available = cands.filter(function (t) {
+                return !usedOther[t.id] || slots.indexOf(t.id) >= 0;
+            }).length;
+            var filled = (slots[0] ? 1 : 0) + (slots[1] ? 1 : 0) + (slots[2] ? 1 : 0);
+            var statusHtml;
+            if (filled >= need) { statusHtml = '<span class="ei-badge ok">已安排</span>'; doneCount++; }
+            else if (filled === 0) { statusHtml = '<span class="ei-badge none">待安排</span>'; emptyCount++; }
+            else { statusHtml = '<span class="ei-badge warn">缺 ' + (need - filled) + ' 人</span>'; partialCount++; }
+            if (filled >= 3) statusHtml += '<span class="ei-tag">3 人</span>';
+            if (available < need && filled < need) statusHtml += '<span class="ei-tag">可用老师不足<br>（符合规则仅 ' + available + ' 人）</span>';
+
+            var nameCell;
+            if (u.isRoom) {
+                nameCell = '<b>' + esc(u.name) + '</b><span class="ei-tag">' + esc(u.classNames) + '</span><span class="ei-tag">' + u.studentCount + ' 人</span>';
+            } else {
+                nameCell = '<b>' + esc(u.name) + '</b>';
+            }
+            nameCell += (chineseNeed ? '<span class="ei-chinese" title="需读题：监考须为中文老师">中文</span>' : '') + (chineseNeed ? '<span class="ei-read" title="需读题：须为中文老师">读题</span>' : '');
+
+            bodyHtml += '<tr data-unit-key="' + esc(u.key) + '">' +
+                '<td>' + (idx + 1) + '</td>' +
+                '<td>' + esc(u.gradeText) + '</td>' +
+                '<td>' + nameCell + '</td>' +
+                '<td>' + esc(u.headTeacherText) + '</td>' +
+                '<td>' + buildSlotSelect(u, 0, slots[0], cands) + '</td>' +
+                '<td>' + buildSlotSelect(u, 1, slots[1], cands) + '</td>' +
+                '<td>' + buildSlotSelect(u, 2, slots[2], cands) + '</td>' +
+                '<td>' + statusHtml + '</td>' +
+                '<td>' +
+                    '<button class="btn btn-outline-primary btn-sm ei-row-auto" data-unit-key="' + esc(u.key) + '">自动</button> ' +
+                    '<button class="btn btn-outline-secondary btn-sm ei-row-clear" data-unit-key="' + esc(u.key) + '">清除</button>' +
+                '</td>' +
+            '</tr>';
+        });
+
+        var unitWord = roomsActive() ? '考场' : '班级';
+        if (!state.examName) {
+            bodyHtml = '<tr><td colspan="9" class="empty-tip">请先维护考试类型（成绩管理中的考试名称）后再安排监考</td></tr>';
+        } else if (!units.length) {
+            bodyHtml = '<tr><td colspan="9" class="empty-tip">当前筛选条件下暂无' + unitWord + '</td></tr>';
+        }
+        $('#ei-body').html(bodyHtml);
+        renderOutside();
+        renderTeacherMenu();
+        // 行清除：该行没有安排监考时禁用
+        var rowSelAll = [], rowSelEmpty = [];
+        units.forEach(function (u) {
+            var rec = recMap[u.key] || {};
+            var filled = (rec.teachers || []).slice(0, 3).filter(function (t) { return !!t; }).length;
+            var sel = '#ei-body .ei-row-clear[data-unit-key="' + u.key + '"]';
+            rowSelAll.push(sel);
+            if (!filled) rowSelEmpty.push(sel);
+        });
+        SJ.Utils.emptyActionGuard(false, [], rowSelAll);
+        SJ.Utils.emptyActionGuard(true, [], rowSelEmpty);
+        updateEmptyGuard();
+        $('#ei-stats').html(
+            '<div>' + unitWord + ' <b>' + units.length + '</b> 个</div>' +
+            '<div class="ei-t-ok">已安排 <b>' + doneCount + '</b> 个</div>' +
+            '<div class="ei-t-warn">人数不足 <b>' + partialCount + '</b> 个</div>' +
+            '<div class="ei-t-muted">待安排 <b>' + emptyCount + '</b> 个</div>' +
+            (preReadNames.length ? '<div class="ei-t-accent">' + esc(preReadNames.join('、')) + '（须中文老师，可设置人数）<b>' + readCount + '</b> 个</div>' : '')
+        );
+    }
+
+    // ========== 考场编排 ==========
+    var roomState = { rooms: [] };
+
+    function loadRooms() {
+        var all = SJ.Dao.list(SJ.KEYS.EXAM_ROOMS) || [];
+        var rec = all.filter(function (r) { return r.term === term && r.examName === state.examName; })[0];
+        roomState.rooms = rec && Array.isArray(rec.rooms) ? rec.rooms : [];
+    }
+
+    function saveRooms() {
+        var all = SJ.Dao.list(SJ.KEYS.EXAM_ROOMS) || [];
+        var idx = -1;
+        all.forEach(function (r, i) { if (r.term === term && r.examName === state.examName) idx = i; });
+        var rec = { id: 'ER' + Date.now(), term: term, examName: state.examName, rooms: roomState.rooms, updatedAt: Date.now() };
+        if (idx >= 0) { rec.id = all[idx].id || rec.id; all[idx] = rec; } else { all.push(rec); }
+        SJ.Dao.save(SJ.KEYS.EXAM_ROOMS, all);
+    }
+
+    function cnRoomNo(n) {
+        var d = '零一二三四五六七八九';
+        if (n <= 10) return n === 10 ? '十' : d[n];
+        if (n < 20) return '十' + d[n - 10];
+        if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : '');
+        return String(n);
+    }
+    function roomName(i) { return '考场' + cnRoomNo(i + 1); }
+
+    function studentBrief(s) {
+        var c = classMap[s.classId];
+        return {
+            id: s.id,
+            studentNo: s.studentNo || '',
+            name: s.name || '',
+            classId: s.classId,
+            className: c ? (c.name || '') : '',
+            gradeName: c ? (gradeMap[c.gradeId] || '') : ''
+        };
+    }
+
+    function studentsOfClasses(classIds) {
+        return allStudents.filter(function (s) { return classIds.indexOf(s.classId) >= 0; });
+    }
+
+    function sortStudents(list) {
+        return list.slice().sort(function (a, b) {
+            var oa = SJ.Utils.gradeOrderByName(a.gradeName || '');
+            var ob = SJ.Utils.gradeOrderByName(b.gradeName || '');
+            if (oa !== ob) return oa - ob;
+            var ca = String(a.className || '').localeCompare(String(b.className || ''), 'zh-CN', { numeric: true });
+            if (ca) return ca;
+            return String(a.studentNo || '').localeCompare(String(b.studentNo || ''), 'zh-CN', { numeric: true });
+        });
+    }
+
+    function roomGradeText(r) {
+        var names = [];
+        r.classIds.forEach(function (cid) {
+            var c = classMap[cid];
+            var gn = c ? (gradeMap[c.gradeId] || '') : '';
+            if (gn && names.indexOf(gn) < 0) names.push(gn);
+        });
+        return names.join('、');
+    }
+    function roomClassText(r) {
+        return r.classIds.map(function (cid) {
+            var c = classMap[cid];
+            return c ? ((gradeMap[c.gradeId] || '') + (c.name || '')) : '';
+        }).filter(function (x) { return x; }).join('、');
+    }
+    function roomShortName(r) {
+        return r.roomNo ? (r.name || roomName(r.roomNo - 1)) : '未编号';
+    }
+    var ROOM_TYPE_LABELS = {
+        cross: '交叉班级',
+        both: '合并即交叉',
+        crossKeep: '交叉不合并',
+        single: '不合并不交叉'
+    };
+    function roomTypeText(r) {
+        return (r && ROOM_TYPE_LABELS[r.type]) || '';
+    }
+    function roomFullName(r) {
+        var ct = roomClassText(r);
+        var base = roomShortName(r);
+        return base + (ct ? '（' + ct + '）' : '');
+    }
+    function roomTeachers(r) {
+        var names = [];
+        var recs = [];
+        // 考场监考记录按 'ROOM:考场号' 保存，优先按考场号读取
+        if (r.roomNo) recs = (records || []).filter(function (x) { return x.classId === 'ROOM:' + r.roomNo; });
+        if (!recs.length) {
+            r.classIds.forEach(function (cid) {
+                recs = recs.concat((records || []).filter(function (x) { return x.classId === cid; }));
+            });
+        }
+        recs.forEach(function (rec) {
+            ((rec && rec.teachers) || []).forEach(function (tid) {
+                var t = teacherMap[tid];
+                if (t && t.name && names.indexOf(t.name) < 0) names.push(t.name);
+            });
+        });
+        return names.join('、') || '待安排';
+    }
+
+    function ensureRoomStudents() {
+        roomState.rooms.forEach(function (r) {
+            if (isMixedRoomType(r.type) && r.students && r.students.length) {
+                r.students.forEach(function (s, i) { if (!s.seat) s.seat = i + 1; });
+                return;
+            }
+            r.students = sortStudents(studentsOfClasses(r.classIds).map(studentBrief));
+            r.students.forEach(function (s, i) { s.seat = i + 1; });
+        });
+    }
+
+    function ensureExam() {
+        if (!state.examName) { SJ.Utils.alert('请先选择考试类型'); return false; }
+        return true;
+    }
+
+    function sortClassList(list) {
+        return list.slice().sort(function (a, b) {
+            var oa = SJ.Utils.gradeOrderByName(gradeMap[a.gradeId] || '');
+            var ob = SJ.Utils.gradeOrderByName(gradeMap[b.gradeId] || '');
+            if (oa !== ob) return oa - ob;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN', { numeric: true });
+        });
+    }
+
+    function crossRoomsFor(classes, startIndex, cap, fixedRoomCount, type) {
+        var stus = studentsOfClasses(classes.map(function (c) { return c.id; }));
+        if (!stus.length) return [];
+        var lists = {};
+        classes.forEach(function (c) {
+            lists[c.id] = stus.filter(function (s) { return s.classId === c.id; }).sort(function (a, b) {
+                return String(a.studentNo || '').localeCompare(String(b.studentNo || ''), 'zh-CN', { numeric: true });
+            });
+        });
+        var ordered = [], hasMore = true;
+        while (hasMore) {
+            hasMore = false;
+            classes.forEach(function (c) {
+                if (lists[c.id].length) { ordered.push(lists[c.id].shift()); hasMore = true; }
+            });
+        }
+        var rooms = [];
+        // fixedRoomCount 指定时按该数量分考场（交叉不合并：按班级数），否则按容量算最少考场数
+        var roomCount = fixedRoomCount
+            ? Math.max(1, Math.min(fixedRoomCount, ordered.length))
+            : Math.max(1, Math.ceil(ordered.length / cap));
+        var baseSize = Math.floor(ordered.length / roomCount);
+        var extra = ordered.length - baseSize * roomCount;
+        var offset = 0;
+        for (var i = 0; i < roomCount; i++) {
+            var size = baseSize + (i < extra ? 1 : 0);
+            var chunk = ordered.slice(offset, offset + size).map(studentBrief);
+            offset += size;
+            var cids = [];
+            chunk.forEach(function (s) { if (cids.indexOf(s.classId) < 0) cids.push(s.classId); });
+            rooms.push({
+                name: roomName(startIndex + rooms.length),
+                roomNo: startIndex + rooms.length + 1,
+                gradeId: cids.length === 1 && classMap[cids[0]] ? classMap[cids[0]].gradeId : '',
+                classIds: cids,
+                type: type || 'cross',
+                students: chunk
+            });
+        }
+        return rooms;
+    }
+
+    function buildGroupRooms(key, startNo) {
+        var classes = sortClassList(allClasses.filter(function (c) { return plan[key].indexOf(c.id) >= 0; }));
+        var base = Math.max(1, startNo || 1) - 1;
+        var rooms = [];
+        var cap = ROOM_CAP;
+        if (key === 'merge') {
+            var groups = {}, order = [];
+            classes.forEach(function (c) {
+                if (!groups[c.gradeId]) { groups[c.gradeId] = []; order.push(c.gradeId); }
+                groups[c.gradeId].push(c.id);
+            });
+            order.forEach(function (gid) {
+                rooms.push({ name: roomName(base + rooms.length), roomNo: base + rooms.length + 1, gradeId: gid, classIds: groups[gid], type: 'merge', students: [] });
+            });
+        } else if (key === 'both') {
+            rooms = crossRoomsFor(classes, base, cap, invigCfg.roomCount.both || 1, 'both');
+        } else if (key === 'cross') {
+            rooms = crossRoomsFor(classes, base, cap, invigCfg.roomCount.cross || 0, 'cross');
+        } else if (key === 'crossKeep') {
+            rooms = crossRoomsFor(classes, base, cap, invigCfg.roomCount.crossKeep || classes.length, 'crossKeep');
+        } else if (key === 'single') {
+            classes.forEach(function (c) {
+                rooms.push({ name: roomName(base + rooms.length), roomNo: base + rooms.length + 1, gradeId: c.gradeId, classIds: [c.id], type: 'single', students: [] });
+            });
+        }
+        rooms.forEach(function (r) { r.group = key; r.roomNo = 0; r.name = ''; });
+        return rooms;
+    }
+
+
+    function pendingRooms() {
+        return builtRooms.slice();
+    }
+
+    function roomStudentCount(r) {
+        if (r.students && r.students.length) return r.students.length;
+        return studentsOfClasses(r.classIds).length;
+    }
+
+    function isMixedRoomType(t) {
+        return t === 'cross' || t === 'both' || t === 'crossKeep';
+    }
+
+    function roomStudentsForDisplay(r) {
+        if (isMixedRoomType(r.type)) {
+            return (r.students || []).slice().sort(function (a, b) { return (a.seat || 0) - (b.seat || 0); });
+        }
+        return sortStudents(r.students || []);
+    }
+
+    function ensureRoomModal() {
+        if ($('#eiRoomModal').length) return;
+        $('body').append(
+            '<div class="modal fade" id="eiRoomModal" tabindex="-1">' +
+            '  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">' +
+            '    <div class="modal-content">' +
+            '      <div class="modal-header">' +
+            '        <h5 class="modal-title">考场安排与名单</h5>' +
+            '        <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" data-bs-dismiss="modal" aria-label="关闭">关闭</button>' +
+            '      </div>' +
+            '      <div class="modal-body" id="ei-room-body"></div>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>'
+        );
+    }
+
+    function renderRoomPreview(noShow) {
+        ensureRoomModal();
+        ensureRoomStudents();
+        var html = '';
+        if (!roomState.rooms.length) {
+            html = '<div class="ei-room-empty">暂无考场安排，请先点击上方编排按钮</div>';
+        }
+        roomState.rooms.forEach(function (r) {
+            var stus = roomStudentsForDisplay(r);
+            var gradeText = roomGradeText(r);
+            var classText = roomClassText(r);
+            var roomShort = roomShortName(r);
+            var roomLoc = r.location || '';
+            var monitor = roomTeachers(r);
+            var rows = stus.map(function (s, i) {
+                var ht = classHeadTeacher(classMap[s.classId]) || roomHeadTeacher(r);
+                var cls = classMap[s.classId];
+                return '<tr><td>' + (i + 1) + '</td><td>' + esc(s.studentNo) + '</td><td>' + esc(s.name) + '</td>' +
+                    '<td>' + esc((cls && cls.name) || s.className || classText) + '</td>' +
+                    '<td>' + esc(ht) + '</td><td>' + esc(roomShort) + '</td><td>' + esc(roomLoc) + '</td>' +
+                    '<td>' + (s.seat || i + 1) + '</td><td>' + esc(monitor) + '</td><td></td></tr>';
+            }).join('');
+            html += '<div class="ei-room-card">' +
+                '<div class="ei-room-card-head">' +
+                '<b>' + esc(roomShort) + '</b>' +
+                (roomTypeText(r) ? '<span>类型：' + esc(roomTypeText(r)) + '</span>' : '') +
+                '<span>班级：' + esc(classText || '—') + '</span>' +
+                '<span>人数：' + stus.length + '</span>' +
+                '<span>监考：' + esc(monitor) + '</span>' +
+                '</div>' +
+                '<table><thead><tr><th style="width:5%;">序号</th><th style="width:10%;">学籍号</th><th style="width:8%;">姓名</th>' +
+                '<th style="width:11%;">班级</th><th style="width:9%;">班主任</th><th style="width:8%;">考场</th>' +
+                '<th style="width:10%;">考场地点</th><th style="width:5%;">座位号</th><th style="width:23%;">监考老师</th><th style="width:11%;">备注</th></tr></thead>' +
+                '<tbody>' + (rows || '<tr><td colspan="10" class="text-center text-muted">暂无学生</td></tr>') + '</tbody></table>' +
+                '</div>';
+        });
+        $('#ei-room-body').html(html);
+        var el = document.getElementById('eiRoomModal');
+        if (el && !noShow) bootstrap.Modal.getOrCreateInstance(el).show();
+    }
+
+    var ROOM_EXPORT_HEADERS = ['序号', '学籍号', '姓名', '班级', '班主任', '考场', '考场地点', '座位号', '监考老师', '备注'];
+
+    function classHeadTeacher(c) {
+        if (!c) return '';
+        return String(c.headTeacher || '').trim() || (c.headTeacherId && teacherMap[c.headTeacherId] ? String(teacherMap[c.headTeacherId].name || '').trim() : '');
+    }
+
+    function roomHeadTeacher(r) {
+        var names = [];
+        (r.classIds || []).forEach(function (cid) {
+            var ht = classHeadTeacher(classMap[cid]);
+            if (ht && names.indexOf(ht) < 0) names.push(ht);
+        });
+        return names.join('、');
+    }
+
+    // 每行都填充年级/班级/班主任/监考老师（不合并单元格）
+    function roomExportRows(r, startNo) {
+        var base = (startNo || 0);
+        var stus = roomStudentsForDisplay(r);
+        var monitor = roomTeachers(r);
+        var headTeacher = roomHeadTeacher(r);
+        var gradeText = roomGradeText(r);
+        var classText = roomClassText(r);
+        var rows = [];
+        var loc = r.location || '';
+        if (!stus.length) {
+            rows.push([base + 1, '', '', classText, headTeacher, roomShortName(r), loc, '', monitor, '']);
+            return rows;
+        }
+        stus.forEach(function (s, i) {
+            var cls = classMap[s.classId];
+            var clsFull = cls ? ((gradeMap[cls.gradeId] || '') + (cls.name || '')) : (s.className || classText);
+            rows.push([
+                base + i + 1,
+                s.studentNo,
+                s.name,
+                clsFull,
+                classHeadTeacher(cls) || headTeacher,
+                roomShortName(r),
+                loc,
+                s.seat || i + 1,
+                monitor,
+                ''
+            ]);
+        });
+        return rows;
+    }
+
+    // 每个考场数据块底部的小结行（与弹窗卡片头部一致），整行合并显示
+    function roomSummaryRow(r) {
+        var stus = roomStudentsForDisplay(r);
+        return [roomShortName(r) +
+            (roomTypeText(r) ? '　类型：' + roomTypeText(r) : '') +
+            '　班级：' + (roomClassText(r) || '—') +
+            '　人数：' + stus.length +
+            '　监考：' + roomTeachers(r), '', '', '', '', '', '', '', '', ''];
+    }
+
+    // 按年级分组统计人数，用于导出时的"准备试卷"提示：四年级 15 份、五年级 15 份（合计 30 份）
+    function roomGradeCountText(r) {
+        var stus = roomStudentsForDisplay(r);
+        var gradeCounts = {};
+        stus.forEach(function (s) {
+            var c = classMap[s.classId];
+            var gName = c ? (gradeMap[c.gradeId] || '未分类') : '未分类';
+            gradeCounts[gName] = (gradeCounts[gName] || 0) + 1;
+        });
+        // 按年级排序（借助 gradeLevel）
+        var gradeNames = Object.keys(gradeCounts).sort(function (a, b) {
+            return gradeLevel(a) - gradeLevel(b);
+        });
+        if (gradeNames.length <= 1) {
+            var g = gradeNames[0] || '未分类';
+            return g + ' 共 ' + stus.length + ' 份';
+        }
+        var parts = gradeNames.map(function (g) { return g + ' ' + gradeCounts[g] + ' 份'; });
+        return parts.join('、') + '（合计 ' + stus.length + ' 份）';
+    }
+
+    // 场外监考导出：序号 / 姓名 / 职务（校领导或“不带课人员”）
+    function outsideExportRows() {
+        return getOutsideIds().map(function (id, i) {
+            var t = teacherMap[id];
+            if (!t) return [i + 1, '（人员已删除）', ''];
+            var pos = $.trim(positionText(t));
+            var role = (SJ.Utils.staffRank && SJ.Utils.staffRank(t) === 0) ? '校领导' : '不带课人员';
+            return [i + 1, t.name || '', pos || role];
+        });
+    }
+
+    function exportRooms(mode) {
+        if (!examHasData()) { SJ.Utils.alert('暂无数据，无法导出或清除', 'warning'); return; }
+        if (!roomState.rooms.length) { SJ.Utils.alert('暂无考场安排，请先编排考场'); return; }
+        if (typeof ExcelExport === 'undefined') { SJ.Utils.alert('Excel 导出组件未加载'); return; }
+        ensureRoomStudents();
+        var title = ExcelExport.buildExportTitle(term, (state.examName || '') + '考场名单');
+        var fileName = ExcelExport.makeFileName(term, (state.examName || '') + '考场名单', '导出');
+        var p;
+        var COLS = ROOM_EXPORT_HEADERS.length;
+        if (mode === 'sheets') {
+            var sheetDefs = roomState.rooms.map(function (r, i) {
+                var nm = r.name || ('考场' + (i + 1));
+                var blockRows = roomExportRows(r, 0);
+                var stus = roomStudentsForDisplay(r);
+                var hintText = roomShortName(r) + '：' + roomGradeCountText(r);
+                var hintRow = [hintText, '', '', '', '', '', '', '', '', ''];
+                var hintIdx = blockRows.length;
+                var summaryIdx = blockRows.length + 1;
+                return {
+                    name: nm,
+                    title: ExcelExport.buildExportTitle(term, (state.examName || '') + '考场名单（' + nm + '）'),
+                    headers: ROOM_EXPORT_HEADERS,
+                    rows: blockRows.concat([hintRow, roomSummaryRow(r)]),
+                    rowMerges: [
+                        { s: { r: hintIdx, c: 0 }, e: { r: hintIdx, c: COLS - 1 } },
+                        { s: { r: summaryIdx, c: 0 }, e: { r: summaryIdx, c: COLS - 1 } }
+                    ],
+                    colWidths: 'auto',
+                    styleOpt: { leftAlignRows: [2 + hintIdx, 2 + summaryIdx] }
+                };
+            });
+            var outsideRows = outsideExportRows();
+            if (outsideRows.length) {
+                sheetDefs.push({
+                    name: '场外监考',
+                    title: ExcelExport.buildExportTitle(term, (state.examName || '') + '场外监考名单'),
+                    headers: ['序号', '姓名', '职务'],
+                    rows: outsideRows,
+                    colWidths: 'auto'
+                });
+            }
+            p = ExcelExport.exportTitledSheets(sheetDefs, fileName);
+        } else {
+            var rows = [];
+            var rowMerges = [];
+            var summaryRows = [];
+            var seq = 0;
+            roomState.rooms.forEach(function (r) {
+                var part = roomExportRows(r, seq);
+                // 小结行不占序号，综合导出仍保持跨考场连续编号
+                rows = rows.concat(part);
+                var stus = roomStudentsForDisplay(r);
+                var hintText = roomShortName(r) + '：' + roomGradeCountText(r);
+                var hintRow = [hintText, '', '', '', '', '', '', '', '', ''];
+                var hintIdx = rows.length;
+                rows.push(hintRow);
+                var summaryIdx = rows.length;
+                rows.push(roomSummaryRow(r));
+                rowMerges.push({ s: { r: hintIdx, c: 0 }, e: { r: hintIdx, c: COLS - 1 } });
+                rowMerges.push({ s: { r: summaryIdx, c: 0 }, e: { r: summaryIdx, c: COLS - 1 } });
+                summaryRows.push(2 + hintIdx, 2 + summaryIdx);
+                seq += part.length;
+            });
+            var outsideNames = getOutsideIds().map(function (id) {
+                return teacherMap[id] ? (teacherMap[id].name || '') : '';
+            }).filter(Boolean).join('、');
+            if (outsideNames) {
+                var outIdx = rows.length;
+                rows.push(['场外监考（全部考场）：' + outsideNames, '', '', '', '', '', '', '', '', '']);
+                rowMerges.push({ s: { r: outIdx, c: 0 }, e: { r: outIdx, c: COLS - 1 } });
+                summaryRows.push(2 + outIdx);
+            }
+            p = ExcelExport.exportTitledTable(ROOM_EXPORT_HEADERS, rows, title, fileName, '考场名单', 'auto', rowMerges, { leftAlignRows: summaryRows });
+        }
+        p.then(function (ok) {
+            SJ.Utils.alert(ok ? '导出成功' : '导出失败', ok ? 'success' : undefined);
+        });
+    }
+
+    // ========== 拖动编排弹窗 ==========
+    var plan = { merge: [], cross: [], both: [], single: [], crossKeep: [] };
+    var builtRooms = [];
+    var builtClassIds = {};
+
+    function ensurePlanModal() {
+        if ($('#eiPlanModal').length) return;
+        $('body').append(
+            '<div class="modal fade" id="eiPlanModal" tabindex="-1">' +
+            '  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">' +
+            '    <div class="modal-content">' +
+            '      <div class="modal-header">' +
+            '        <h5 class="modal-title">考场编排（拖动分组）</h5>' +
+            '        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>' +
+            '      </div>' +
+            '      <div class="modal-body" id="ei-plan-body"></div>' +
+            '      <div class="modal-footer">' +
+            '        <span class="text-muted ei-plan-hint">拖班级到分组区 → 点“执行”生成 → 在“考场”列可改考场号 → 全部完成后点“确定”</span>' +
+            '        <button class="btn btn-outline-danger btn-sm" id="ei-plan-clear">清除</button>' +
+            '        <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>' +
+            '        <button class="btn btn-primary btn-sm" id="ei-plan-confirm">确定（保存全部）</button>' +
+            '      </div>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>'
+        );
+    }
+
+    function classLabel(id) {
+        var c = classMap[id];
+        return c ? ((gradeMap[c.gradeId] || '') + (c.name || '')) : id;
+    }
+    function planHas(id) {
+        if (builtClassIds[id]) return true;
+        return plan.merge.indexOf(id) >= 0 || plan.cross.indexOf(id) >= 0 || plan.both.indexOf(id) >= 0 || plan.single.indexOf(id) >= 0 || plan.crossKeep.indexOf(id) >= 0;
+    }
+    function chipHtml(id) {
+        return '<span class="ei-chip" draggable="true" data-id="' + esc(id) + '">' + esc(classLabel(id)) +
+            '<span class="ei-tag">' + studentsOfClasses([id]).length + '人</span></span>';
+    }
+
+    function renderPlan() {
+        var poolClasses = sortClassList(allClasses.filter(function (c) { return !planHas(c.id); }));
+        var groups = {}, order = [];
+        poolClasses.forEach(function (c) {
+            if (!groups[c.gradeId]) { groups[c.gradeId] = []; order.push(c.gradeId); }
+            groups[c.gradeId].push(c);
+        });
+        var poolHtml = order.map(function (gid) {
+            return '<div class="ei-pool-group"><b>' + esc(gradeMap[gid] || '未分类') + '</b><br>' +
+                groups[gid].map(function (c) { return chipHtml(c.id); }).join('') + '</div>';
+        }).join('');
+        function zoneHtml(key, title, hint) {
+            var has = plan[key].length > 0;
+            return '<div class="ei-zone" data-zone="' + key + '">' +
+                '<div class="ei-zone-title">' + title + ' <span class="ei-zone-hint">' + hint + '</span></div>' +
+                (has ? plan[key].map(chipHtml).join('') : '<span class="ei-zone-empty">拖到这里</span>') +
+                (has ? '<div class="ei-zone-actions">' +
+                    '<button class="btn btn-primary btn-sm ei-exec ei-zone-btn" type="button" data-group="' + key + '">执行</button>' +
+                    '</div>' : '') +
+                '</div>';
+        }
+        var ready = pendingRooms();
+        var totalStudents = 0;
+        var readyHtml = ready.map(function (r, i) {
+            var cnt = roomStudentCount(r);
+            totalStudents += cnt;
+            var opts = '<option value="0"' + ((r.roomNo || 0) === 0 ? ' selected' : '') + '>未编号</option>';
+            for (var n = 1; n <= 20; n++) {
+                opts += '<option value="' + n + '"' + ((r.roomNo || 0) === n ? ' selected' : '') + '>' + roomName(n - 1) + '</option>';
+            }
+            return '<div class="ei-ready-item"><b>' + esc(roomFullName(r)) + '</b>' +
+                '<select class="form-select form-select-sm ei-ready-no" data-idx="' + i + '">' + opts + '</select>' +
+                '<input type="text" class="form-control form-control-sm ei-ready-loc" data-idx="' + i + '" placeholder="考场地点" value="' + esc(r.location || '') + '">' +
+                '<span>' + cnt + ' 人</span>' +
+                '<a href="javascript:;" class="ei-ready-del" data-idx="' + i + '">撤回</a></div>';
+        }).join('');
+        var html =
+            '<div class="ei-plan">' +
+            '  <div class="ei-plan-pool-col">' +
+            '    <div class="ei-zone ei-pool-zone" data-zone="pool">' +
+            '      <div class="ei-zone-title">可选班级（共 ' + poolClasses.length + ' 个）</div>' +
+            (poolHtml || '<span class="ei-zone-empty">全部班级已分配</span>') +
+            '    </div>' +
+            '  </div>' +
+            '  <div class="ei-plan-zones">' +
+            zoneHtml('cross', '交叉班级', '学生混编，按每考场人数拆分') +
+            zoneHtml('both', '合并即交叉', '多个班合并为 1 个考场，座位按班级交叉') +
+            zoneHtml('crossKeep', '交叉不合并', '按班级数分考场，各班学生交叉均分') +
+            zoneHtml('single', '不合并不交叉', '一个班级一个考场') +
+            '  </div>' +
+            '  <div class="ei-plan-zones">' +
+            '    <div class="ei-zone ei-ready-zone">' +
+            '      <div class="ei-zone-title ei-ready-head">考场 <span class="ei-zone-hint">共 ' + ready.length + ' 个 · 合计 ' + totalStudents + ' 人</span>' +
+            '        <button class="btn btn-outline-primary btn-sm" id="ei-room-auto" type="button">自动安排考场</button></div>' +
+            (readyHtml || '<span class="ei-zone-empty">暂无考场</span>') +
+            '    </div>' +
+            '  </div>' +
+            '</div>';
+        $('#ei-plan-body').html(html);
+        // 本场无考场编排时禁用整份清除
+        SJ.Utils.emptyActionGuard(!(roomState.rooms.length || builtRooms.length), [], ['#ei-plan-clear']);
+    }
+
+    function openPlanModal() {
+        if (!ensureExam()) return;
+        if (!allClasses.length) { SJ.Utils.alert('名册中暂无班级'); return; }
+        plan = { merge: [], cross: [], both: [], single: [], crossKeep: [] };
+        builtRooms = (roomState.rooms || []).map(function (r, i) {
+            return {
+                name: r.name,
+                roomNo: r.roomNo || 0,
+                gradeId: r.gradeId,
+                classIds: (r.classIds || []).slice(),
+                type: r.type || 'class',
+                location: r.location || '',
+                students: (r.students || []).slice()
+            };
+        });
+        builtClassIds = {};
+        builtRooms.forEach(function (r) {
+            r.classIds.forEach(function (cid) { builtClassIds[cid] = true; });
+        });
+        ensurePlanModal();
+        renderPlan();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('eiPlanModal')).show();
+    }
+
+    function execGroup(key) {
+        if (!plan[key].length) { SJ.Utils.alert('请先把班级拖入该区域'); return; }
+        var rooms = buildGroupRooms(key);
+        rooms.forEach(function (r) {
+            builtRooms.push(r);
+            r.classIds.forEach(function (cid) { builtClassIds[cid] = true; });
+        });
+        plan[key] = [];
+        renderPlan();
+    }
+    // 为所有未编号的考场按顺序分配空闲考场号
+    function autoNumberRooms() {
+        var used = {};
+        builtRooms.forEach(function (r) { if (r.roomNo) used[r.roomNo] = true; });
+        var next = 1;
+        builtRooms.forEach(function (r) {
+            if (r.roomNo) return;
+            while (used[next]) next++;
+            if (next > 20) return;
+            r.roomNo = next;
+            r.name = roomName(next - 1);
+            used[next] = true;
+            next++;
+        });
+        renderPlan();
+    }
+
+    function closePlanAndPreview() {
+        render();
+        var planEl = document.getElementById('eiPlanModal');
+        var planModal = bootstrap.Modal.getOrCreateInstance(planEl);
+        planModal.hide();
+        // 若考场名单弹窗正打开，仅刷新内容，不自动弹出
+        var roomEl = document.getElementById('eiRoomModal');
+        if (roomEl && roomEl.classList.contains('show')) renderRoomPreview(true);
+    }
+
+    function clearPlanAll() {
+        if (!roomState.rooms.length && !builtRooms.length) {
+            SJ.Utils.alert('暂无数据，无法导出或清除', 'warning');
+            return;
+        }
+        SJ.Utils.confirm('确定清空本场所有考场安排吗？', function () {
+            roomState.rooms = [];
+            saveRooms();
+            plan = { merge: [], cross: [], both: [], single: [], crossKeep: [] };
+            builtRooms = [];
+            builtClassIds = {};
+            renderPlan();   // 清空后留在编排弹窗内，继续编排
+            render();
+            var roomEl = document.getElementById('eiRoomModal');
+            if (roomEl && roomEl.classList.contains('show')) renderRoomPreview(true);
+        });
+    }
+
+    function removeBuilt(idx) {
+        var r = builtRooms[idx];
+        if (!r) return;
+        builtRooms.splice(idx, 1);
+        // 按剩余考场重新计算已占用班级，确保撤回的班级能立即回到可选班级
+        builtClassIds = {};
+        builtRooms.forEach(function (x) {
+            (x.classIds || []).forEach(function (cid) { builtClassIds[cid] = true; });
+        });
+        renderPlan();
+        // 把回到可选班级的班级滚动到可见位置
+        var poolEl = document.querySelector('#ei-plan-body .ei-pool-zone');
+        if (poolEl) {
+            var chip = poolEl.querySelector('.ei-chip[data-id="' + (r.classIds || [])[0] + '"]');
+            if (chip) chip.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    // 一键自动安排考场：一个班级一个考场，自动编号
+    function autoPlanRooms() {
+        if (!allClasses.length) { SJ.Utils.alert('名册中暂无班级'); return; }
+        plan = { merge: [], cross: [], both: [], single: [], crossKeep: [] };
+        builtRooms = sortClassList(allClasses).map(function (c, i) {
+            return {
+                name: roomName(i),
+                roomNo: i + 1,
+                gradeId: c.gradeId,
+                classIds: [c.id],
+                type: 'single',
+                students: []
+            };
+        });
+        builtClassIds = {};
+        builtRooms.forEach(function (r) {
+            r.classIds.forEach(function (cid) { builtClassIds[cid] = true; });
+        });
+        renderPlan();
+    }
+
+    function clearRoomNos() {
+        // 只清空考场号，保留考场与班级分配
+        builtRooms.forEach(function (r) { r.roomNo = 0; });
+        renderPlan();
+    }
+
+    function confirmPlan() {
+        if (!builtRooms.length) { SJ.Utils.alert('请先拖动班级、选择考场并点击“执行”'); return; }
+        var unexec = ['merge', 'cross', 'both', 'single', 'crossKeep'].filter(function (k) { return plan[k].length > 0; });
+        if (unexec.length) { SJ.Utils.alert('还有分组未点击“执行”，请先执行再确定'); return; }
+        var unnumbered = builtRooms.some(function (r) { return !r.roomNo; });
+        if (unnumbered) { SJ.Utils.alert('还有考场未编号，请设置考场号或点“自动安排考场”'); return; }
+        roomState.rooms = builtRooms.slice();
+        saveRooms();
+        closePlanAndPreview();
+    }
+
+    function moveChipTo(id, zone) {
+        ['merge', 'cross', 'both', 'single', 'crossKeep'].forEach(function (k) {
+            var i = plan[k].indexOf(id);
+            if (i >= 0) plan[k].splice(i, 1);
+        });
+        if (zone && zone !== 'pool' && plan[zone]) plan[zone].push(id);
+        renderPlan();
+    }
+
+    // ========== 监考设置（监考人数 + 各类型考场数量） ==========
+    function ensureSettingModal() {
+        if ($('#eiSettingModal').length) return;
+        $('body').append(
+            '<div class="modal fade" id="eiSettingModal" tabindex="-1">' +
+            '  <div class="modal-dialog modal-dialog-centered">' +
+            '    <div class="modal-content">' +
+            '      <div class="modal-header">' +
+            '        <h5 class="modal-title">监考设置</h5>' +
+            '        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>' +
+            '      </div>' +
+            '      <div class="modal-body">' +
+            '        <div class="mb-3">' +
+            '          <label class="form-label">每个考场/班级监考人数</label>' +
+            '          <select class="form-select form-select-sm" id="ei-set-need">' +
+            '            <option value="1">1 人</option><option value="2">2 人</option><option value="3">3 人</option>' +
+            '          </select>' +
+            '        </div>' +
+            '        <div class="text-muted ei-setting-note">各类型考场数量：留空或 0 表示按默认规则生成（数量越少，每考场人数越多）</div>' +
+            '        <div class="row g-2">' +
+            '          <div class="col-6"><label class="form-label">交叉班级 考场数</label>' +
+            '            <input type="number" min="0" max="30" class="form-control form-control-sm ei-set-rooms" data-key="cross" placeholder="0=按每考场30人自动"></div>' +
+            '          <div class="col-6"><label class="form-label">合并即交叉 考场数</label>' +
+            '            <input type="number" min="0" max="30" class="form-control form-control-sm ei-set-rooms" data-key="both" placeholder="0=合并为1个"></div>' +
+            '          <div class="col-6"><label class="form-label">交叉不合并 考场数</label>' +
+            '            <input type="number" min="0" max="30" class="form-control form-control-sm ei-set-rooms" data-key="crossKeep" placeholder="0=按班级数"></div>' +
+            '        </div>' +
+            '      </div>' +
+            '      <div class="modal-footer">' +
+            '        <button class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>' +
+            '        <button class="btn btn-primary btn-sm" id="ei-set-save">保存设置</button>' +
+            '      </div>' +
+            '    </div>' +
+            '  </div>' +
+            '</div>'
+        );
+    }
+
+    function openSettingModal() {
+        ensureSettingModal();
+        $('#ei-set-need').val(String(invigCfg.need));
+        $('#eiSettingModal .ei-set-rooms').each(function () {
+            var k = $(this).data('key');
+            $(this).val(invigCfg.roomCount[k] ? String(invigCfg.roomCount[k]) : '');
+        });
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('eiSettingModal')).show();
+    }
+
+    function saveSettingModal() {
+        invigCfg.need = Math.min(3, Math.max(1, parseInt($('#ei-set-need').val(), 10) || 2));
+        $('#eiSettingModal .ei-set-rooms').each(function () {
+            var k = $(this).data('key');
+            var v = parseInt($(this).val(), 10);
+            invigCfg.roomCount[k] = (v > 0) ? Math.min(v, 30) : 0;
+        });
+        saveInvigCfg();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('eiSettingModal')).hide();
+        render();
+        SJ.Utils.alert('设置已保存');
+    }
+
+    // ========== 交互 ==========
+    $('#ei-exam').on('change', function () {
+        state.examName = $(this).val();
+        try { SJ.Store.set(EXAM_NAME_KEY, state.examName); } catch (e) {}
+        state.teacherId = '';
+        loadRecs();
+        loadRooms();
+        render();
+    });
+    $('#ei-class').on('change', function () {
+        state.classId = $(this).val();
+        render();
+    });
+    // 查看老师下拉：展开 / 收起（面板固定定位在按钮下方）
+    function closeTeacherMenu() {
+        $('#ei-teacher-menu').removeClass('open');
+        $('#ei-teacher-dd').removeClass('open');
+        $('#ei-teacher-btn').removeClass('open');
+    }
+    $('#ei-teacher-btn').on('click', function (e) {
+        e.stopPropagation();
+        if ($('#ei-teacher-menu').hasClass('open')) { closeTeacherMenu(); return; }
+        var r = this.getBoundingClientRect();
+        var w = 330;
+        var left = r.left;
+        if (left + w > window.innerWidth - 8) left = Math.max(8, r.right - w);
+        $('#ei-teacher-menu').css({ width: w + 'px', left: left + 'px', top: (r.bottom + 4) + 'px' }).addClass('open');
+        $('#ei-teacher-dd').addClass('open');
+        $(this).addClass('open');
+    });
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('#ei-teacher-dd').length && !$(e.target).closest('#ei-teacher-menu').length) {
+            closeTeacherMenu();
+        }
+    });
+    $(window).on('resize', closeTeacherMenu);
+    // 点击老师姓名 = 只看该老师（点击“全部老师”取消筛选）；点开关时不触发
+    $('#ei-teacher-list').on('click', '.ei-teacher-row', function (e) {
+        if ($(e.target).closest('.ei-teacher-switch-wrap').length) return;
+        state.teacherId = $(this).attr('data-id') || '';
+        $('#ei-teacher-dd').removeClass('open');
+        $('#ei-teacher-btn').removeClass('open');
+        render();
+    });
+    // 「监考 / 不监考」开关：关闭后该老师不参与监考（自动安排跳过，下拉里置灰）
+    $('#ei-teacher-list').on('change', '.ei-teacher-switch', function () {
+        if ($(this).prop('disabled')) return;
+        var id = $(this).attr('data-id');
+        var ids = getNoJoinIds();
+        var i = ids.indexOf(id);
+        if ($(this).prop('checked')) {
+            if (i >= 0) ids.splice(i, 1);
+        } else {
+            if (i < 0) ids.push(id);
+            // 关闭开关 = 不监考，同时取消其场外监考标记
+            saveOutsideIds(getOutsideIds().filter(function (x) { return x !== id; }));
+        }
+        saveNoJoinIds(ids);
+        render();
+    });
+    $('#ei-kw').on('input', function () {
+        state.keyword = $(this).val();
+        render();
+    });
+    $('#ei-auto').on('click', function () { runAutoAssign(); });
+    $('#ei-clear').on('click', function () {
+        if (!hasInvigData()) { SJ.Utils.alert('暂无数据，无法导出或清除', 'warning'); return; }
+        if (!state.examName) { SJ.Utils.alert('请先选择考试类型'); return; }
+        SJ.Utils.confirm('确定清空「' + state.examName + '」的全部监考安排吗？', function () {
+            var all = (SJ.Dao.list(SJ.KEYS.INVIGILATION) || []).filter(function (r) {
+                return !(r.term === term && r.examName === state.examName);
+            });
+            SJ.Dao.save(SJ.KEYS.INVIGILATION, all);
+            loadRecs();
+            render();
+            SJ.Utils.alert('已清空本场监考安排');
+        });
+    });
+
+    $content.on('change', '.ei-slot', function () {
+        var key = $(this).attr('data-unit-key');
+        var slot = parseInt($(this).data('slot'), 10);
+        var val = $(this).val();
+        var rec = recMap[key] || {};
+        var arr = [(rec.teachers || [])[0] || '', (rec.teachers || [])[1] || '', (rec.teachers || [])[2] || ''];
+        if (val && arr.some(function (x, i) { return i !== slot && x === val; })) {
+            SJ.Utils.alert('同一考场/班级的多名监考不能是同一位老师');
+            $(this).val(arr[slot] || '');
+            return;
+        }
+        if (val) {
+            var otherKey = usedByOther(key)[val];
+            if (otherKey) {
+                SJ.Utils.alert('该老师已安排在「' + keyLabel(otherKey) + '」监考，同一场考试不能重复安排');
+                $(this).val(arr[slot] || '');
+                return;
+            }
+        }
+        arr[slot] = val;
+        saveSlots(key, arr);
+        render();
+    });
+
+    $content.on('click', '.ei-row-auto', function () {
+        var key = $(this).attr('data-unit-key');
+        var u = buildUnits().filter(function (x) { return x.key === key; })[0];
+        if (u) runAutoAssign([u]);
+    });
+    $content.on('click', '.ei-row-clear', function () {
+        var key = $(this).attr('data-unit-key');
+        var rec = recMap[key] || {};
+        if (!(rec.teachers || []).some(function (t) { return !!t; })) {
+            SJ.Utils.alert('暂无数据，无法导出或清除', 'warning');
+            return;
+        }
+        saveSlots(key, []);
+        render();
+    });
+
+    $('#ei-room-plan').on('click', openPlanModal);
+    $('#ei-setting').on('click', openSettingModal);
+    $(document).on('click', '.ei-outside-toggle', function () {
+        if ($(this).prop('disabled')) return;
+        var id = $(this).data('id');
+        var ids = getOutsideIds();
+        var i = ids.indexOf(id);
+        var on = i < 0;
+        if (on) ids.push(id); else ids.splice(i, 1);
+        saveOutsideIds(ids);
+        render();
+    });
+    $(document).on('click', '#ei-outside-clear', function () {
+        saveOutsideIds([]);
+        render();
+    });
+    $(document).on('click', '#ei-set-save', saveSettingModal);
+    $('#ei-room-list').on('click', function () { renderRoomPreview(); });
+    $('#ei-room-export').on('click', function () {
+        if (!examHasData()) { SJ.Utils.alert('暂无数据，无法导出或清除', 'warning'); return; }
+        exportRooms($('#ei-export-mode').val());
+    });
+    $(document).on('dragstart', '#ei-plan-body .ei-chip', function (e) {
+        e.originalEvent.dataTransfer.setData('text/plain', $(this).data('id'));
+        e.originalEvent.dataTransfer.effectAllowed = 'move';
+    });
+    $(document).on('dragover', '#ei-plan-body .ei-zone', function (e) {
+        e.preventDefault();
+        $(this).addClass('over');
+    });
+    $(document).on('dragleave', '#ei-plan-body .ei-zone', function () {
+        $(this).removeClass('over');
+    });
+    $(document).on('drop', '#ei-plan-body .ei-zone', function (e) {
+        e.preventDefault();
+        $(this).removeClass('over');
+        var id = e.originalEvent.dataTransfer.getData('text/plain');
+        if (id) moveChipTo(id, $(this).data('zone'));
+    });
+    $(document).on('dblclick', '#ei-plan-body .ei-chip', function () {
+        moveChipTo($(this).data('id'), 'pool');
+    });
+    $(document).on('click', '#ei-plan-confirm', confirmPlan);
+    $(document).on('change', '#ei-plan-body .ei-ready-no', function () {
+        var idx = parseInt($(this).data('idx'), 10);
+        var v = parseInt($(this).val(), 10);
+        var r = builtRooms[idx];
+        if (!r || isNaN(v)) return;
+        if (v === 0) { r.roomNo = 0; r.name = ''; renderPlan(); return; }
+        var dup = false;
+        builtRooms.forEach(function (b, i) { if (i !== idx && b.roomNo === v) dup = true; });
+        if (dup) { SJ.Utils.alert('该考场号已被其他考场占用，请换一个'); renderPlan(); return; }
+        r.roomNo = v;
+        r.name = roomName(v - 1);
+        renderPlan();
+    });
+    $(document).on('input', '#ei-plan-body .ei-ready-loc', function () {
+        var idx = parseInt($(this).data('idx'), 10);
+        var r = builtRooms[idx];
+        if (!r) return;
+        r.location = String($(this).val() || '').trim();
+    });
+    $(document).on('click', '#ei-plan-body .ei-exec', function () { execGroup($(this).data('group')); });
+    $(document).on('click', '#ei-room-auto', function () {
+        // 无考场 → 自动安排；有未编号 → 自动编号；全部已编号 → 再点一次只清空考场号
+        if (!builtRooms.length) { autoPlanRooms(); return; }
+        var unnumbered = builtRooms.some(function (r) { return !r.roomNo; });
+        if (unnumbered) { autoNumberRooms(); return; }
+        clearRoomNos();
+    });
+    $(document).on('click', '#ei-plan-body .ei-ready-del', function () { removeBuilt(parseInt($(this).data('idx'), 10)); });
+    $(document).on('click', '#ei-plan-clear', clearPlanAll);
+
+    ensureRoomModal();
+    ensurePlanModal();
+    loadRooms();
+    render();
+});
+</script>
+<script src="../assets/js/legacy-titlebar.js"></script>
+</body>
+</html>
